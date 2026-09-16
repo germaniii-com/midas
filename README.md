@@ -57,6 +57,7 @@ The `docker-compose.yml` configures the following variables for local production
 | Variable | Value | Description |
 |---|---|---|
 | `VITE_API_URL` | `http://localhost:5001` | Backend API URL (from browser) |
+| `PORT` | `5173` | Web server port (Vite dev server, or nginx in the prod image) |
 | `NODE_ENV` | `production` | Runtime mode |
 
 **MinIO**
@@ -94,17 +95,22 @@ services:
   web:
     image: ghcr.io/germaniii-com/midas/frontend
     platform: linux/amd64
-    ports:
-      - "5173:80"
     environment:
+      - PORT=${PORT:-5173}
       - VITE_API_URL=http://localhost:5001
       - NODE_ENV=production
+    expose:
+      - "${PORT:-5173}"
+    ports:
+      - "${PORT:-5173}:${PORT:-5173}"
     volumes:
       - /app/node_modules
     depends_on:
       - api
     restart: always
 ```
+
+> **Note:** `PORT` is resolved by Compose from the shell environment or a root `.env` file — **not** from the service's own `environment:` block. Both the container listener and the published host port read the same `${PORT}`, so setting `PORT=8080` (e.g. in a root `.env`) is enough to move the web client to `http://localhost:8080`.
 
 ---
 
@@ -219,6 +225,7 @@ This builds for macOS (`.dmg`) and Linux (`.AppImage`) and uploads the artifacts
 | Variable | Default | Description |
 |---|---|---|
 | `VITE_API_URL` | `http://localhost:5001` | Backend API URL |
+| `PORT` | `5173` | Vite dev server port (nginx in the prod image; default `80`) |
 
 ---
 

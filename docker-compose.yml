@@ -69,8 +69,12 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
       target: dev
+    environment:
+      - PORT=${PORT:-5173}
+    expose:
+      - "${PORT:-5173}"
     ports:
-      - "5173:5173"
+      - "${PORT:-5173}:${PORT:-5173}"
     volumes:
       - ./frontend:/app
       - /app/node_modules
