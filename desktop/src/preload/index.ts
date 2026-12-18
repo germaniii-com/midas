@@ -42,7 +42,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ipcRenderer.invoke('transactions:delete', binderId, transactionId),
 
   // Categories
-  getCategories: (binderId: string) => ipcRenderer.invoke('categories:list', binderId),
+  getCategories: (binderId: string, filters?: unknown) =>
+    ipcRenderer.invoke('categories:list', binderId, filters),
   getCategory: (binderId: string, categoryId: string) =>
     ipcRenderer.invoke('categories:get', binderId, categoryId),
   createCategory: (binderId: string, data: unknown) =>
@@ -53,7 +54,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ipcRenderer.invoke('categories:delete', binderId, categoryId),
 
   // Payees
-  getPayees: (binderId: string) => ipcRenderer.invoke('payees:list', binderId),
+  getPayees: (binderId: string, filters?: unknown) =>
+    ipcRenderer.invoke('payees:list', binderId, filters),
   getPayee: (binderId: string, payeeId: string) =>
     ipcRenderer.invoke('payees:get', binderId, payeeId),
   createPayee: (binderId: string, name: string) =>
@@ -64,7 +66,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ipcRenderer.invoke('payees:delete', binderId, payeeId),
 
   // Tags
-  getTags: (binderId: string) => ipcRenderer.invoke('tags:list', binderId),
+  getTags: (binderId: string, filters?: unknown) =>
+    ipcRenderer.invoke('tags:list', binderId, filters),
   getTag: (binderId: string, tagId: string) => ipcRenderer.invoke('tags:get', binderId, tagId),
   createTag: (binderId: string, data: unknown) => ipcRenderer.invoke('tags:create', binderId, data),
   updateTag: (binderId: string, tagId: string, data: unknown) =>

@@ -1,14 +1,22 @@
-import { eq, and, sql } from 'drizzle-orm';
+import { eq, and, sql, type SQL } from 'drizzle-orm';
 import { db } from '../db/index.js';
 import { categories } from '../db/schema.js';
+import { likeContains, parseSearchTerms } from './search.js';
 
 export type Category = typeof categories.$inferSelect;
 
-export async function listCategories(binderId: string): Promise<Category[]> {
+export async function listCategories(
+  binderId: string,
+  filters: { search?: string } = {},
+): Promise<Category[]> {
+  const whereConditions: SQL[] = [eq(categories.binderId, binderId)];
+  for (const term of parseSearchTerms(filters.search)) {
+    whereConditions.push(likeContains(categories.name, term));
+  }
   return db
     .select()
     .from(categories)
-    .where(eq(categories.binderId, binderId))
+    .where(and(...whereConditions))
     .orderBy(categories.name);
 }
 

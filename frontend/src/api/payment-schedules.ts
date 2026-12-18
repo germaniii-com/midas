@@ -106,12 +106,20 @@ export function getPaymentSchedules(
   limit?: number,
   offset?: number,
   includeInactive?: boolean,
+  search?: string,
 ): Promise<PaymentSchedule[]> {
-  const filters = { limit, offset, includeInactive: includeInactive === true };
+  const trimmed = search?.trim();
+  const filters = {
+    limit,
+    offset,
+    includeInactive: includeInactive === true,
+    search: trimmed || undefined,
+  };
   const params = new URLSearchParams();
   if (limit !== undefined) params.set('limit', String(limit));
   if (offset !== undefined) params.set('offset', String(offset));
   if (includeInactive) params.set('includeInactive', 'true');
+  if (trimmed) params.set('search', trimmed);
   const qs = params.toString();
 
   return callApi(

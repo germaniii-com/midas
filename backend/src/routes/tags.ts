@@ -12,10 +12,13 @@ interface UpdateTagBody {
 }
 
 export async function tagRoutes(app: FastifyInstance) {
-  app.get<{ Params: { id: string } }>('/binders/:id/tags', async (req, reply) => {
-    const list = await listTags(req.params.id);
-    return reply.send(list);
-  });
+  app.get<{ Params: { id: string }; Querystring: { search?: string } }>(
+    '/binders/:id/tags',
+    async (req, reply) => {
+      const list = await listTags(req.params.id, { search: req.query.search });
+      return reply.send(list);
+    },
+  );
 
   app.post<{ Params: { id: string }; Body: CreateTagBody }>(
     '/binders/:id/tags/create',

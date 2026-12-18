@@ -147,8 +147,8 @@ export function registerIpcHandlers() {
   });
 
   // ─── Categories ───
-  ipcMain.handle('categories:list', async (_e, binderId: string) => {
-    return getCore().listCategories(binderId);
+  ipcMain.handle('categories:list', async (_e, binderId: string, filters: unknown) => {
+    return getCore().listCategories(binderId, filters as never);
   });
 
   ipcMain.handle('categories:get', async (_e, binderId: string, categoryId: string) => {
@@ -171,8 +171,8 @@ export function registerIpcHandlers() {
   });
 
   // ─── Payees ───
-  ipcMain.handle('payees:list', async (_e, binderId: string) => {
-    return getCore().listPayees(binderId);
+  ipcMain.handle('payees:list', async (_e, binderId: string, filters: unknown) => {
+    return getCore().listPayees(binderId, filters as never);
   });
 
   ipcMain.handle('payees:get', async (_e, binderId: string, payeeId: string) => {
@@ -192,8 +192,8 @@ export function registerIpcHandlers() {
   });
 
   // ─── Tags ───
-  ipcMain.handle('tags:list', async (_e, binderId: string) => {
-    return getCore().listTags(binderId);
+  ipcMain.handle('tags:list', async (_e, binderId: string, filters: unknown) => {
+    return getCore().listTags(binderId, filters as never);
   });
 
   ipcMain.handle('tags:get', async (_e, binderId: string, tagId: string) => {

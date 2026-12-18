@@ -73,7 +73,7 @@ declare global {
     deleteTransaction(binderId: string, transactionId: string): Promise<void>;
 
     // Categories
-    getCategories(binderId: string): Promise<Category[]>;
+    getCategories(binderId: string, filters?: { search?: string }): Promise<Category[]>;
     getCategory(binderId: string, categoryId: string): Promise<Category>;
     createCategory(binderId: string, data: CreateCategoryData): Promise<Category>;
     updateCategory(
@@ -84,14 +84,14 @@ declare global {
     deleteCategory(binderId: string, categoryId: string): Promise<void>;
 
     // Payees
-    getPayees(binderId: string): Promise<Payee[]>;
+    getPayees(binderId: string, filters?: { search?: string }): Promise<Payee[]>;
     createPayee(binderId: string, name: string): Promise<Payee>;
     getPayee(binderId: string, payeeId: string): Promise<Payee>;
     updatePayee(binderId: string, payeeId: string, data: { name?: string }): Promise<Payee>;
     deletePayee(binderId: string, payeeId: string): Promise<void>;
 
     // Tags
-    getTags(binderId: string): Promise<Tag[]>;
+    getTags(binderId: string, filters?: { search?: string }): Promise<Tag[]>;
     getTag(binderId: string, tagId: string): Promise<Tag>;
     createTag(binderId: string, data: CreateTagData): Promise<Tag>;
     updateTag(binderId: string, tagId: string, data: UpdateTagData): Promise<Tag>;
@@ -100,7 +100,7 @@ declare global {
     // Payment schedules
     getPaymentSchedules(
       binderId: string,
-      filters: { limit?: number; offset?: number; includeInactive?: boolean },
+      filters: { limit?: number; offset?: number; includeInactive?: boolean; search?: string },
     ): Promise<PaymentSchedule[]>;
     getPaymentSchedule(binderId: string, scheduleId: string): Promise<PaymentSchedule>;
     previewScheduleDates(

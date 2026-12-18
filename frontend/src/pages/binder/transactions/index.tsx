@@ -29,9 +29,11 @@ import {
 import { getAccounts, type Account } from '../../../api/accounts';
 import { formatDate, useBinderCurrency } from '../../../utils/format';
 import { usePreferences } from '../../../hooks/usePreferences';
+import { useDebouncedValue } from '../../../hooks/useDebouncedValue';
 import { Money } from '../../../components/Money';
 import { toastSuccess, toastError, getErrorMessage } from '../../../utils/toast';
 import { ErrorMessage } from '../../../components/ErrorMessage';
+import { SearchInput } from '../../../components/SearchInput';
 
 export default function TransactionsPage() {
   const { id } = useParams<{ id: string }>();
@@ -57,6 +59,9 @@ export default function TransactionsPage() {
   const [totalAmount, setTotalAmount] = useState('0');
   const [upcoming, setUpcoming] = useState<UpcomingSchedule[]>([]);
   const [payingId, setPayingId] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+  const trimmedSearch = useDebouncedValue(search, 250).trim();
+  const requestSeq = useRef(0);
 
   async function fetchUpcoming() {
     if (!id) return;
@@ -96,22 +101,33 @@ export default function TransactionsPage() {
 
   async function fetchTransactions() {
     if (!id) return;
+    const seq = ++requestSeq.current;
     setLoading(true);
     try {
-      const data = await getTransactions(id, undefined, categoryId ?? undefined, 50, 0);
+      const data = await getTransactions(
+        id,
+        undefined,
+        categoryId ?? undefined,
+        50,
+        0,
+        trimmedSearch || undefined,
+      );
+      if (seq !== requestSeq.current) return;
       setTransactions(data.transactions);
       setTotalAmount(data.totalAmount);
       setHasMore(data.transactions.length === 50);
       setError('');
     } catch (err) {
+      if (seq !== requestSeq.current) return;
       setError(getErrorMessage(err, 'Failed to load transactions'));
     } finally {
-      setLoading(false);
+      if (seq === requestSeq.current) setLoading(false);
     }
   }
 
   async function loadMore() {
     if (!id || loadingMore) return;
+    const seq = ++requestSeq.current;
     setLoadingMore(true);
     try {
       const data = await getTransactions(
@@ -120,10 +136,13 @@ export default function TransactionsPage() {
         categoryId ?? undefined,
         50,
         transactions.length,
+        trimmedSearch || undefined,
       );
+      if (seq !== requestSeq.current) return;
       setTransactions((prev) => [...prev, ...data.transactions]);
       setHasMore(data.transactions.length === 50);
     } catch (err) {
+      if (seq !== requestSeq.current) return;
       setError(getErrorMessage(err, 'Failed to load more transactions'));
     } finally {
       setLoadingMore(false);
@@ -204,17 +223,12 @@ export default function TransactionsPage() {
 
   useEffect(() => {
     fetchTransactions();
+  }, [id, categoryId, trimmedSearch]);
+
+  useEffect(() => {
     fetchPayees();
     fetchUpcoming();
   }, [id, categoryId]);
-
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center py-20">
-        <Spinner size="lg" />
-      </div>
-    );
-  }
 
   return (
     <div>
@@ -270,13 +284,26 @@ export default function TransactionsPage() {
         </Button>
       </div>
 
+      <SearchInput
+        value={search}
+        onValueChange={setSearch}
+        placeholder="Search transactions…"
+        ariaLabel="Search transactions"
+        className="mb-6 w-full sm:max-w-md"
+      />
+
       {error && transactions.length === 0 ? (
-        <ErrorMessage message={error} onRetry={() => { fetchTransactions(); fetchPayees(); fetchUpcoming(); }} />
+        <ErrorMessage
+          message={error}
+          onRetry={() => {
+            fetchTransactions();
+            fetchPayees();
+            fetchUpcoming();
+          }}
+        />
       ) : (
         <>
-          {error && transactions.length > 0 && (
-            <p className="text-danger text-sm mb-4">{error}</p>
-          )}
+          {error && transactions.length > 0 && <p className="text-danger text-sm mb-4">{error}</p>}
 
           {upcoming.length > 0 && (
             <div className="mb-6">
@@ -336,7 +363,9 @@ export default function TransactionsPage() {
                               >
                                 {formatDate(u.occurrence.dueDate, dateFormat)}
                               </span>
-                              <span className={`text-xs ${statusColors[u.occurrence.status] || ''}`}>
+                              <span
+                                className={`text-xs ${statusColors[u.occurrence.status] || ''}`}
+                              >
                                 ({daysText})
                               </span>
                             </div>
@@ -351,8 +380,15 @@ export default function TransactionsPage() {
                           <TableCell className="font-medium">{u.schedule.name}</TableCell>
                           <TableCell>{u.schedule.accountName}</TableCell>
                           <TableCell>{u.schedule.payeeName || '—'}</TableCell>
-                          <TableCell className={`text-right font-semibold tabular-nums ${amt >= 0 ? 'text-success' : 'text-danger'}`}>
-                            {amt >= 0 ? '+' : ''}<Money amount={Math.abs(amt)} currency={currency} locale={numberLocale} />
+                          <TableCell
+                            className={`text-right font-semibold tabular-nums ${amt >= 0 ? 'text-success' : 'text-danger'}`}
+                          >
+                            {amt >= 0 ? '+' : ''}
+                            <Money
+                              amount={Math.abs(amt)}
+                              currency={currency}
+                              locale={numberLocale}
+                            />
                           </TableCell>
                           <TableCell>
                             <Button
@@ -405,7 +441,9 @@ export default function TransactionsPage() {
                           <div className="min-w-0 flex-1">
                             <p className="font-medium text-sm">{u.schedule.name}</p>
                             <div className="flex items-center gap-2 mt-1">
-                              <span className={`text-xs ${statusColors[u.occurrence.status] || ''}`}>
+                              <span
+                                className={`text-xs ${statusColors[u.occurrence.status] || ''}`}
+                              >
                                 {formatDate(u.occurrence.dueDate, dateFormat)}
                               </span>
                               <span
@@ -426,8 +464,15 @@ export default function TransactionsPage() {
                             </p>
                           </div>
                           <div className="flex flex-col items-end shrink-0 gap-2">
-                            <span className={`text-sm font-semibold tabular-nums ${amt >= 0 ? 'text-success' : 'text-danger'}`}>
-                              {amt >= 0 ? '+' : ''}<Money amount={Math.abs(amt)} currency={currency} locale={numberLocale} />
+                            <span
+                              className={`text-sm font-semibold tabular-nums ${amt >= 0 ? 'text-success' : 'text-danger'}`}
+                            >
+                              {amt >= 0 ? '+' : ''}
+                              <Money
+                                amount={Math.abs(amt)}
+                                currency={currency}
+                                locale={numberLocale}
+                              />
                             </span>
                             <Button
                               size="sm"
@@ -450,247 +495,265 @@ export default function TransactionsPage() {
             </div>
           )}
 
-          {transactions.length === 0 ? (
-            <div className="text-center py-16 animate-fade-in-up">
-              <p className="text-app-muted text-lg mb-2">No transactions yet</p>
-              <p className="text-app-muted text-sm">Add your first transaction to start tracking.</p>
+          {loading ? (
+            <div className="flex items-center justify-center py-16">
+              <Spinner size="lg" />
             </div>
+          ) : transactions.length === 0 ? (
+            trimmedSearch ? (
+              <div className="text-center py-16 animate-fade-in-up">
+                <p className="text-app-muted text-lg mb-2">
+                  No transactions match &quot;{trimmedSearch}&quot;
+                </p>
+                <p className="text-app-muted text-sm mb-4">Try a different search term.</p>
+                <Button variant="light" onPress={() => setSearch('')}>
+                  Clear search
+                </Button>
+              </div>
+            ) : (
+              <div className="text-center py-16 animate-fade-in-up">
+                <p className="text-app-muted text-lg mb-2">No transactions yet</p>
+                <p className="text-app-muted text-sm">
+                  Add your first transaction to start tracking.
+                </p>
+              </div>
+            )
           ) : (
-        <>
-          <div className="hidden sm:block">
-            <Table
-              aria-label="Transactions"
-              classNames={{
-                wrapper: 'app-table-wrapper',
-                th: 'bg-[var(--color-background)] text-[var(--color-text-muted)]',
-                td: '',
-              }}
-              onRowAction={(key) => {
-                navigate(`/binders/${id}/transactions/${key}`);
-              }}
-            >
-              <TableHeader>
-                <TableColumn key="date">Date</TableColumn>
-                <TableColumn key="account">Account</TableColumn>
-                <TableColumn key="payee">Payee</TableColumn>
-                <TableColumn key="amount" align="end">
-                  Amount
-                </TableColumn>
-                <TableColumn key="actions" hideHeader>
-                  Actions
-                </TableColumn>
-              </TableHeader>
-              <TableBody>
+            <>
+              <div className="hidden sm:block">
+                <Table
+                  aria-label="Transactions"
+                  classNames={{
+                    wrapper: 'app-table-wrapper',
+                    th: 'bg-[var(--color-background)] text-[var(--color-text-muted)]',
+                    td: '',
+                  }}
+                  onRowAction={(key) => {
+                    navigate(`/binders/${id}/transactions/${key}`);
+                  }}
+                >
+                  <TableHeader>
+                    <TableColumn key="date">Date</TableColumn>
+                    <TableColumn key="account">Account</TableColumn>
+                    <TableColumn key="payee">Payee</TableColumn>
+                    <TableColumn key="amount" align="end">
+                      Amount
+                    </TableColumn>
+                    <TableColumn key="actions" hideHeader>
+                      Actions
+                    </TableColumn>
+                  </TableHeader>
+                  <TableBody>
+                    {transactions.map((tx) => {
+                      const amt = parseFloat(tx.amount);
+                      const isEditing = editingId === tx.id;
+                      return (
+                        <TableRow
+                          key={tx.id}
+                          className={`transition-colors duration-150 ${
+                            !tx.isCleared ? 'opacity-40' : 'hover:bg-[var(--color-background)]'
+                          }`}
+                        >
+                          <TableCell>
+                            {editingDateTxId === tx.id ? (
+                              <input
+                                type="date"
+                                value={editingDateValue}
+                                onChange={(e) => setEditingDateValue(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') handleSaveDate(tx.id);
+                                  else if (e.key === 'Escape') setEditingDateTxId(null);
+                                }}
+                                onBlur={() => setEditingDateTxId(null)}
+                                className="rounded border border-primary bg-transparent px-1 py-0.5 text-sm ring-2 ring-primary/20 outline-none transition-all duration-150"
+                                autoFocus
+                              />
+                            ) : (
+                              <span
+                                className="sm:cursor-pointer transition-colors duration-150 hover:text-primary"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setEditingDateTxId(tx.id);
+                                  setEditingDateValue(tx.date);
+                                }}
+                              >
+                                {formatDate(tx.date, dateFormat)}
+                              </span>
+                            )}
+                          </TableCell>
+                          <TableCell className="font-medium">
+                            <div className="flex items-center gap-1.5">
+                              <span>{tx.accountName}</span>
+                              {tx.attachmentCount && tx.attachmentCount > 0 ? (
+                                <span className="inline-flex items-center gap-0.5 text-xs text-default-400">
+                                  <PaperClipIcon width={12} />
+                                  {tx.attachmentCount}
+                                </span>
+                              ) : null}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            {tx.transferAccountName ? (
+                              <span className="inline-flex items-center gap-1">
+                                <span className="text-xs text-default-500 font-medium uppercase tracking-wider">
+                                  TRANSFER
+                                </span>
+                                <span className="mx-1 text-default-500">—</span>
+                                <span className="font-medium">{tx.transferAccountName}</span>
+                              </span>
+                            ) : editingPayeeTxId === tx.id ? (
+                              <select
+                                value={tx.payeeId ?? ''}
+                                onChange={(e) => handlePayeeSelect(tx.id, e.target.value || null)}
+                                onBlur={() => setEditingPayeeTxId(null)}
+                                autoFocus
+                                className="max-w-32 rounded border border-primary bg-transparent px-1 py-0.5 text-sm ring-2 ring-primary/20 outline-none transition-all duration-150"
+                              >
+                                <option value="">—</option>
+                                {payees.map((p) => (
+                                  <option key={p.id} value={p.id}>
+                                    {p.name}
+                                  </option>
+                                ))}
+                              </select>
+                            ) : (
+                              <span
+                                className="sm:cursor-pointer transition-colors duration-150 hover:text-primary"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setEditingPayeeTxId(tx.id);
+                                }}
+                              >
+                                {tx.payeeName || '—'}
+                              </span>
+                            )}
+                          </TableCell>
+                          <TableCell
+                            className={`text-right font-semibold tabular-nums ${amt >= 0 ? 'text-success' : 'text-danger'}`}
+                          >
+                            {isEditing ? (
+                              <input
+                                ref={inputRef}
+                                type="text"
+                                value={editingValue}
+                                onChange={(e) => setEditingValue(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    handleSaveAmount(tx.id);
+                                  } else if (e.key === 'Escape') {
+                                    setEditingId(null);
+                                  }
+                                }}
+                                onBlur={() => setEditingId(null)}
+                                className="w-28 rounded border border-primary bg-transparent px-2 py-1 text-right text-sm font-semibold tabular-nums ring-2 ring-primary/20 outline-none transition-all duration-150"
+                                autoFocus
+                              />
+                            ) : (
+                              <span
+                                className="cursor-pointer sm:cursor-text transition-colors duration-150 hover:text-primary"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setEditingId(tx.id);
+                                  setEditingValue(tx.amount);
+                                  requestAnimationFrame(() => inputRef.current?.focus());
+                                }}
+                              >
+                                {amt >= 0 ? '+' : ''}
+                                <Money amount={amt} currency={currency} locale={numberLocale} />
+                              </span>
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            <Button
+                              isIconOnly
+                              variant="light"
+                              size="sm"
+                              onPress={() => navigate(`/binders/${id}/transactions/${tx.id}`)}
+                              className="transition-all duration-150 active:scale-90"
+                            >
+                              <PencilIcon width={15} />
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+              <div className="space-y-2 sm:hidden">
                 {transactions.map((tx) => {
                   const amt = parseFloat(tx.amount);
-                  const isEditing = editingId === tx.id;
                   return (
-                    <TableRow
+                    <Card
                       key={tx.id}
-                      className={`transition-colors duration-150 ${
-                        !tx.isCleared
-                          ? 'opacity-40'
-                          : 'hover:bg-[var(--color-background)]'
+                      className={`w-full bg-surface-secondary transition-all duration-200 active:scale-[0.98] ${
+                        !tx.isCleared ? 'opacity-40' : 'hover:-translate-y-0.5 hover:shadow-md'
                       }`}
+                      isPressable
+                      onPress={() => navigate(`/binders/${id}/transactions/${tx.id}`)}
                     >
-                      <TableCell>
-                        {editingDateTxId === tx.id ? (
-                          <input
-                            type="date"
-                            value={editingDateValue}
-                            onChange={(e) => setEditingDateValue(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') handleSaveDate(tx.id);
-                              else if (e.key === 'Escape') setEditingDateTxId(null);
-                            }}
-                            onBlur={() => setEditingDateTxId(null)}
-                            className="rounded border border-primary bg-transparent px-1 py-0.5 text-sm ring-2 ring-primary/20 outline-none transition-all duration-150"
-                            autoFocus
-                          />
-                        ) : (
-                          <span
-                            className="sm:cursor-pointer transition-colors duration-150 hover:text-primary"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setEditingDateTxId(tx.id);
-                              setEditingDateValue(tx.date);
-                            }}
-                          >
-                            {formatDate(tx.date, dateFormat)}
-                          </span>
-                        )}
-                      </TableCell>
-                      <TableCell className="font-medium">
-                        <div className="flex items-center gap-1.5">
-                          <span>{tx.accountName}</span>
-                          {tx.attachmentCount && tx.attachmentCount > 0 ? (
-                            <span className="inline-flex items-center gap-0.5 text-xs text-default-400">
-                              <PaperClipIcon width={12} />
-                              {tx.attachmentCount}
+                      <CardBody>
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0 flex-1">
+                            {tx.transferAccountName ? (
+                              <div className="text-sm font-medium truncate">
+                                <span className="text-xs text-default-500 font-semibold uppercase tracking-wider">
+                                  TRANSFER{' '}
+                                </span>
+                                <span className="text-default-500">— </span>
+                                {tx.transferAccountName}
+                              </div>
+                            ) : (
+                              <div className="text-sm font-medium truncate">
+                                {tx.payeeName || '—'}
+                              </div>
+                            )}
+                            <div className="text-xs text-default-500 mt-0.5">
+                              {formatDate(tx.date, dateFormat)}
+                            </div>
+                            <div className="text-xs text-default-400 mt-0.5">{tx.accountName}</div>
+                          </div>
+                          <div className="flex flex-col items-end shrink-0">
+                            <span
+                              className={`text-sm font-semibold tabular-nums ${amt >= 0 ? 'text-success' : 'text-danger'}`}
+                            >
+                              {amt >= 0 ? '+' : ''}
+                              <Money amount={amt} currency={currency} locale={numberLocale} />
                             </span>
-                          ) : null}
+                            {tx.attachmentCount && tx.attachmentCount > 0 ? (
+                              <span className="inline-flex items-center gap-0.5 text-xs text-default-400 mt-0.5">
+                                <PaperClipIcon width={12} />
+                                {tx.attachmentCount}
+                              </span>
+                            ) : null}
+                          </div>
                         </div>
-                      </TableCell>
-                      <TableCell>
-                        {tx.transferAccountName ? (
-                          <span className="inline-flex items-center gap-1">
-                            <span className="text-xs text-default-500 font-medium uppercase tracking-wider">
-                              TRANSFER
-                            </span>
-                            <span className="mx-1 text-default-500">—</span>
-                            <span className="font-medium">{tx.transferAccountName}</span>
-                          </span>
-                        ) : editingPayeeTxId === tx.id ? (
-                          <select
-                            value={tx.payeeId ?? ''}
-                            onChange={(e) => handlePayeeSelect(tx.id, e.target.value || null)}
-                            onBlur={() => setEditingPayeeTxId(null)}
-                            autoFocus
-                            className="max-w-32 rounded border border-primary bg-transparent px-1 py-0.5 text-sm ring-2 ring-primary/20 outline-none transition-all duration-150"
-                          >
-                            <option value="">—</option>
-                            {payees.map((p) => (
-                              <option key={p.id} value={p.id}>
-                                {p.name}
-                              </option>
-                            ))}
-                          </select>
-                        ) : (
-                          <span
-                            className="sm:cursor-pointer transition-colors duration-150 hover:text-primary"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setEditingPayeeTxId(tx.id);
-                            }}
-                          >
-                            {tx.payeeName || '—'}
-                          </span>
-                        )}
-                      </TableCell>
-                      <TableCell
-                        className={`text-right font-semibold tabular-nums ${amt >= 0 ? 'text-success' : 'text-danger'}`}
-                      >
-                        {isEditing ? (
-                          <input
-                            ref={inputRef}
-                            type="text"
-                            value={editingValue}
-                            onChange={(e) => setEditingValue(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') {
-                                handleSaveAmount(tx.id);
-                              } else if (e.key === 'Escape') {
-                                setEditingId(null);
-                              }
-                            }}
-                            onBlur={() => setEditingId(null)}
-                            className="w-28 rounded border border-primary bg-transparent px-2 py-1 text-right text-sm font-semibold tabular-nums ring-2 ring-primary/20 outline-none transition-all duration-150"
-                            autoFocus
-                          />
-                        ) : (
-                          <span
-                            className="cursor-pointer sm:cursor-text transition-colors duration-150 hover:text-primary"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setEditingId(tx.id);
-                              setEditingValue(tx.amount);
-                              requestAnimationFrame(() => inputRef.current?.focus());
-                            }}
-                          >
-                            {amt >= 0 ? '+' : ''}
-                            <Money amount={amt} currency={currency} locale={numberLocale} />
-                          </span>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <Button
-                          isIconOnly
-                          variant="light"
-                          size="sm"
-                          onPress={() => navigate(`/binders/${id}/transactions/${tx.id}`)}
-                          className="transition-all duration-150 active:scale-90"
-                        >
-                          <PencilIcon width={15} />
-                        </Button>
-                      </TableCell>
-                    </TableRow>
+                      </CardBody>
+                    </Card>
                   );
                 })}
-              </TableBody>
-            </Table>
-          </div>
-          <div className="space-y-2 sm:hidden">
-            {transactions.map((tx) => {
-              const amt = parseFloat(tx.amount);
-              return (
-                <Card
-                  key={tx.id}
-                  className={`w-full bg-surface-secondary transition-all duration-200 active:scale-[0.98] ${
-                    !tx.isCleared ? 'opacity-40' : 'hover:-translate-y-0.5 hover:shadow-md'
-                  }`}
-                  isPressable
-                  onPress={() => navigate(`/binders/${id}/transactions/${tx.id}`)}
-                >
-                  <CardBody>
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0 flex-1">
-                        {tx.transferAccountName ? (
-                          <div className="text-sm font-medium truncate">
-                            <span className="text-xs text-default-500 font-semibold uppercase tracking-wider">
-                              TRANSFER{' '}
-                            </span>
-                            <span className="text-default-500">— </span>
-                            {tx.transferAccountName}
-                          </div>
-                        ) : (
-                          <div className="text-sm font-medium truncate">{tx.payeeName || '—'}</div>
-                        )}
-                        <div className="text-xs text-default-500 mt-0.5">
-                          {formatDate(tx.date, dateFormat)}
-                        </div>
-                        <div className="text-xs text-default-400 mt-0.5">{tx.accountName}</div>
-                      </div>
-                      <div className="flex flex-col items-end shrink-0">
-                        <span
-                          className={`text-sm font-semibold tabular-nums ${amt >= 0 ? 'text-success' : 'text-danger'}`}
-                        >
-                          {amt >= 0 ? '+' : ''}
-                          <Money amount={amt} currency={currency} locale={numberLocale} />
-                        </span>
-                        {tx.attachmentCount && tx.attachmentCount > 0 ? (
-                          <span className="inline-flex items-center gap-0.5 text-xs text-default-400 mt-0.5">
-                            <PaperClipIcon width={12} />
-                            {tx.attachmentCount}
-                          </span>
-                        ) : null}
-                      </div>
-                    </div>
-                  </CardBody>
-                </Card>
-              );
-            })}
-          </div>
-          {hasMore ? (
-            <div className="flex justify-center mt-6 pb-20 sm:pb-0">
-              <Button
-                variant="flat"
-                color="primary"
-                isLoading={loadingMore}
-                isDisabled={loadingMore}
-                onPress={loadMore}
-                className={loadingMore ? 'animate-pulse-subtle' : ''}
-              >
-                Load More
-              </Button>
-            </div>
-          ) : transactions.length > 0 ? (
-            <div className="flex justify-center mt-6 pb-20 sm:pb-0">
-              <p className="text-sm text-app-muted">No more records to load</p>
-            </div>
-          ) : null}
+              </div>
+              {hasMore ? (
+                <div className="flex justify-center mt-6 pb-20 sm:pb-0">
+                  <Button
+                    variant="flat"
+                    color="primary"
+                    isLoading={loadingMore}
+                    isDisabled={loadingMore}
+                    onPress={loadMore}
+                    className={loadingMore ? 'animate-pulse-subtle' : ''}
+                  >
+                    Load More
+                  </Button>
+                </div>
+              ) : transactions.length > 0 ? (
+                <div className="flex justify-center mt-6 pb-20 sm:pb-0">
+                  <p className="text-sm text-app-muted">No more records to load</p>
+                </div>
+              ) : null}
+            </>
+          )}
         </>
-      )}
-    </>
       )}
     </div>
   );

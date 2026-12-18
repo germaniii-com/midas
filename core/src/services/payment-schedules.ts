@@ -1,4 +1,4 @@
-import { eq, and, inArray, desc, asc, type SQL } from 'drizzle-orm';
+import { eq, and, inArray, desc, asc, or, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
 import { db } from '../db/index.js';
 import {
@@ -9,6 +9,7 @@ import {
   transactions,
 } from '../db/schema.js';
 import { computeNextOccurrences, type ScheduleRule } from '../recurrence.js';
+import { likeContains, parseSearchTerms } from './search.js';
 
 function flipAmount(amount: string): string {
   return amount.startsWith('-') ? amount.slice(1) : `-${amount}`;
@@ -105,11 +106,21 @@ const scheduleSelect = {
 
 export async function listPaymentSchedules(
   binderId: string,
-  filters: { limit?: number; offset?: number; includeInactive?: boolean } = {},
+  filters: { limit?: number; offset?: number; includeInactive?: boolean; search?: string } = {},
 ): Promise<PaymentSchedule[]> {
-  const { limit = 50, offset = 0, includeInactive = false } = filters;
+  const { limit = 50, offset = 0, includeInactive = false, search } = filters;
   const whereConditions: SQL[] = [eq(paymentSchedules.binderId, binderId)];
   if (!includeInactive) whereConditions.push(eq(paymentSchedules.isActive, true));
+
+  for (const term of parseSearchTerms(search)) {
+    const condition = or(
+      likeContains(paymentSchedules.name, term),
+      likeContains(payees.name, term),
+      likeContains(accounts.name, term),
+      likeContains(paymentSchedules.amount, term),
+    );
+    if (condition) whereConditions.push(condition);
+  }
 
   const transferAccount = alias(accounts, 'transfer_account');
 

@@ -10,10 +10,13 @@ interface UpdatePayeeBody {
 }
 
 export async function payeeRoutes(app: FastifyInstance) {
-  app.get<{ Params: { id: string } }>('/binders/:id/payees', async (req, reply) => {
-    const list = await listPayees(req.params.id);
-    return reply.send(list);
-  });
+  app.get<{ Params: { id: string }; Querystring: { search?: string } }>(
+    '/binders/:id/payees',
+    async (req, reply) => {
+      const list = await listPayees(req.params.id, { search: req.query.search });
+      return reply.send(list);
+    },
+  );
 
   app.post<{ Params: { id: string }; Body: CreatePayeeBody }>(
     '/binders/:id/payees/create',

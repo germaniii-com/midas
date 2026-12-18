@@ -137,7 +137,7 @@ export async function deleteAccount(binderId: string, accountId: string): Promis
 ```typescript
 // @midas/core/src/services/transactions.ts
 
-export async function listTransactions(binderId: string, filters: { accountId?: string; categoryId?: string; limit?: number; offset?: number }): Promise<{ transactions: TransactionWithDetails[]; totalAmount: string }>
+export async function listTransactions(binderId: string, filters: { accountId?: string; categoryId?: string; search?: string; limit?: number; offset?: number }): Promise<{ transactions: TransactionWithDetails[]; totalAmount: string }>
 export async function getTransaction(binderId: string, transactionId: string): Promise<TransactionWithDetails | null>
 export async function createTransaction(binderId: string, input: CreateTransactionInput): Promise<TransactionWithDetails>
 export async function updateTransaction(binderId: string, transactionId: string, input: UpdateTransactionInput): Promise<TransactionWithDetails>
@@ -166,7 +166,7 @@ function flipAmount(amount: string): string
 ```typescript
 // @midas/core/src/services/categories.ts
 
-export async function listCategories(binderId: string): Promise<Category[]>
+export async function listCategories(binderId: string, filters: { search?: string } = {}): Promise<Category[]>
 export async function getCategory(binderId: string, categoryId: string): Promise<Category | null>
 export async function createCategory(binderId: string, input: { name: string }): Promise<Category>
 export async function updateCategory(binderId: string, categoryId: string, input: { name?: string }): Promise<Category>
@@ -192,7 +192,7 @@ export async function deleteCategory(binderId: string, categoryId: string): Prom
 ```typescript
 // @midas/core/src/services/payees.ts
 
-export async function listPayees(binderId: string): Promise<Payee[]>
+export async function listPayees(binderId: string, filters: { search?: string } = {}): Promise<Payee[]>
 export async function getPayee(binderId: string, payeeId: string): Promise<Payee | null>
 export async function createPayee(binderId: string, input: { name: string }): Promise<Payee>
 export async function updatePayee(binderId: string, payeeId: string, input: { name?: string }): Promise<Payee>
@@ -218,7 +218,7 @@ export async function deletePayee(binderId: string, payeeId: string): Promise<vo
 ```typescript
 // @midas/core/src/services/tags.ts
 
-export async function listTags(binderId: string): Promise<Tag[]>
+export async function listTags(binderId: string, filters: { search?: string } = {}): Promise<Tag[]>
 export async function getTag(binderId: string, tagId: string): Promise<Tag | null>
 export async function createTag(binderId: string, input: { name: string; color?: string }): Promise<Tag>
 export async function updateTag(binderId: string, tagId: string, input: { name?: string; color?: string }): Promise<Tag>
@@ -244,7 +244,7 @@ export async function deleteTag(binderId: string, tagId: string): Promise<void>
 ```typescript
 // @midas/core/src/services/payment-schedules.ts
 
-export async function listPaymentSchedules(binderId: string, filters: { limit?: number; offset?: number; includeInactive?: boolean }): Promise<PaymentScheduleWithDetails[]>
+export async function listPaymentSchedules(binderId: string, filters: { search?: string; limit?: number; offset?: number; includeInactive?: boolean }): Promise<PaymentScheduleWithDetails[]>
 export async function getPaymentSchedule(binderId: string, scheduleId: string): Promise<PaymentScheduleWithDetails | null>
 export async function createPaymentSchedule(binderId: string, input: CreateScheduleInput): Promise<PaymentSchedule>
 export async function updatePaymentSchedule(binderId: string, scheduleId: string, input: UpdateScheduleInput): Promise<PaymentSchedule>
@@ -519,6 +519,7 @@ The schema is defined in `@midas/core/src/db/schema.ts` and includes:
 - **Core loading in desktop**: `desktop/src/main/core-loader.ts` uses `createRequire` to load `@midas/core` (and `drizzle-orm`'s migrator) from the Electron-rebuilt dependency copy at `desktop/release-backend-deps/node_modules` (dev) / `resources/backend/node_modules` (packaged). Native modules there are rebuilt for Electron's ABI, keeping the root `node_modules` at the system-Node ABI for web dev.
 - **File attachments in desktop**: attachment files are transferred as `ArrayBuffer` over IPC and rendered as `data:` base64 URLs (`AsyncImage`/`AttachmentImage` components) instead of HTTP URLs. Binder/Actual-Budget imports and exports also transfer files as `ArrayBuffer` over IPC.
 - **Docker**: `backend/package.json` and `desktop/package.json` depend on `@midas/core` via `file:../core` (npm's `workspace:*` protocol throws `EUNSUPPORTEDPROTOCOL` for workspace→sibling-workspace deps in npm 10, so a file reference is used instead; npm links it as a symlink). `backend/Dockerfile` is built from the **repository root** context, installs only the `@midas/core` + `backend` workspaces (skipping root devDeps like Electron), builds core then backend, and forces sharp's platform binary (`npm install --no-save sharp`). The **prod** image contains only core's `package.json` + `dist/` (no source); the **dev** image keeps core + backend source for tsx hot reload. `docker-compose.yml` mounts `./backend` and `./core` into the container (masking their `node_modules`). A root `.dockerignore` excludes `node_modules`, `dist`, data dirs, etc.
+- **Free-text search**: all five list services (`listTags`, `listCategories`, `listPayees`, `listTransactions`, `listPaymentSchedules`) accept an optional `search` filter. Search strings are split into whitespace-separated terms (ANDed); each term matches case-insensitively as a substring via `LIKE ... ESCAPE '!'` (helpers in `core/src/services/search.ts`, so `%`, `_`, `!` match literally). Transaction search covers payee name, account name, transfer account name, notes, tags (via an `EXISTS` subquery), amount, and date; schedule search covers name, payee, account, and amount. HTTP routes expose `?search=`; Electron IPC forwards the filters object; the five list screens have a debounced (250 ms) search box with a clear button and a "no matches" empty state.
 
 ### Not done (future work)
 - `@midas/react` (frontend) still talks to the API over HTTP in **web/remote** mode; in **desktop** mode it now calls `@midas/core` directly over IPC.

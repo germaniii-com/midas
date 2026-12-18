@@ -1,11 +1,23 @@
-import { eq, and, sql } from 'drizzle-orm';
+import { eq, and, sql, type SQL } from 'drizzle-orm';
 import { db } from '../db/index.js';
 import { tags } from '../db/schema.js';
+import { likeContains, parseSearchTerms } from './search.js';
 
 export type Tag = typeof tags.$inferSelect;
 
-export async function listTags(binderId: string): Promise<Tag[]> {
-  return db.select().from(tags).where(eq(tags.binderId, binderId)).orderBy(tags.name);
+export async function listTags(
+  binderId: string,
+  filters: { search?: string } = {},
+): Promise<Tag[]> {
+  const whereConditions: SQL[] = [eq(tags.binderId, binderId)];
+  for (const term of parseSearchTerms(filters.search)) {
+    whereConditions.push(likeContains(tags.name, term));
+  }
+  return db
+    .select()
+    .from(tags)
+    .where(and(...whereConditions))
+    .orderBy(tags.name);
 }
 
 export async function getTag(binderId: string, tagId: string): Promise<Tag | null> {

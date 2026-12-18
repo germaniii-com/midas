@@ -1,11 +1,23 @@
-import { eq, and, sql } from 'drizzle-orm';
+import { eq, and, sql, type SQL } from 'drizzle-orm';
 import { db } from '../db/index.js';
 import { payees } from '../db/schema.js';
+import { likeContains, parseSearchTerms } from './search.js';
 
 export type Payee = typeof payees.$inferSelect;
 
-export async function listPayees(binderId: string): Promise<Payee[]> {
-  return db.select().from(payees).where(eq(payees.binderId, binderId)).orderBy(payees.name);
+export async function listPayees(
+  binderId: string,
+  filters: { search?: string } = {},
+): Promise<Payee[]> {
+  const whereConditions: SQL[] = [eq(payees.binderId, binderId)];
+  for (const term of parseSearchTerms(filters.search)) {
+    whereConditions.push(likeContains(payees.name, term));
+  }
+  return db
+    .select()
+    .from(payees)
+    .where(and(...whereConditions))
+    .orderBy(payees.name);
 }
 
 export async function getPayee(binderId: string, payeeId: string): Promise<Payee | null> {

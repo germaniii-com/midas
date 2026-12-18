@@ -16,10 +16,13 @@ interface UpdateCategoryBody {
 }
 
 export async function categoryRoutes(app: FastifyInstance) {
-  app.get<{ Params: { id: string } }>('/binders/:id/categories', async (req, reply) => {
-    const list = await listCategories(req.params.id);
-    return reply.send(list);
-  });
+  app.get<{ Params: { id: string }; Querystring: { search?: string } }>(
+    '/binders/:id/categories',
+    async (req, reply) => {
+      const list = await listCategories(req.params.id, { search: req.query.search });
+      return reply.send(list);
+    },
+  );
 
   app.post<{ Params: { id: string }; Body: CreateCategoryBody }>(
     '/binders/:id/categories/create',

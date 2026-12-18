@@ -32,14 +32,20 @@ interface UpdateTransactionBody {
 export async function transactionRoutes(app: FastifyInstance) {
   app.get<{
     Params: { id: string };
-    Querystring: { accountId?: string; categoryId?: string; limit?: string; offset?: string };
+    Querystring: {
+      accountId?: string;
+      categoryId?: string;
+      search?: string;
+      limit?: string;
+      offset?: string;
+    };
   }>('/binders/:id/transactions', async (req, reply) => {
     const { id } = req.params;
-    const { accountId, categoryId, limit: limitStr, offset: offsetStr } = req.query;
+    const { accountId, categoryId, search, limit: limitStr, offset: offsetStr } = req.query;
     const limit = Math.min(Math.max(parseInt(limitStr || '50') || 50, 1), 500);
     const offset = Math.max(parseInt(offsetStr || '0') || 0, 0);
 
-    const result = await listTransactions(id, { accountId, categoryId, limit, offset });
+    const result = await listTransactions(id, { accountId, categoryId, search, limit, offset });
     return reply.send(result);
   });
 

@@ -4,6 +4,7 @@ export * from './recurrence.js';
 export { storage } from './storage/index.js';
 export type { StorageProvider } from './storage/types.js';
 
+export * from './services/search.js';
 export * from './services/binders.js';
 export * from './services/accounts.js';
 export * from './services/transactions.js';

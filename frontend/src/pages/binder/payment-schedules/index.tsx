@@ -1,13 +1,27 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Button, Spinner, Checkbox, Card, CardBody, Table, TableHeader, TableColumn, TableBody, TableRow, TableCell } from '@heroui/react';
+import {
+  Button,
+  Spinner,
+  Checkbox,
+  Card,
+  CardBody,
+  Table,
+  TableHeader,
+  TableColumn,
+  TableBody,
+  TableRow,
+  TableCell,
+} from '@heroui/react';
 import { PlusIcon, PencilIcon } from '@heroicons/react/24/outline';
 import { getPaymentSchedules, type PaymentSchedule } from '../../../api/payment-schedules';
 import { formatDate, useBinderCurrency } from '../../../utils/format';
 import { usePreferences } from '../../../hooks/usePreferences';
+import { useDebouncedValue } from '../../../hooks/useDebouncedValue';
 import { Money } from '../../../components/Money';
 import { getErrorMessage } from '../../../utils/toast';
 import { ErrorMessage } from '../../../components/ErrorMessage';
+import { SearchInput } from '../../../components/SearchInput';
 
 export default function PaymentSchedulesPage() {
   const { id } = useParams<{ id: string }>();
@@ -19,31 +33,46 @@ export default function PaymentSchedulesPage() {
   const [hasMore, setHasMore] = useState(true);
   const [error, setError] = useState('');
   const [showInactive, setShowInactive] = useState(false);
+  const [search, setSearch] = useState('');
+  const trimmedSearch = useDebouncedValue(search, 250).trim();
+  const requestSeq = useRef(0);
   const currency = useBinderCurrency();
 
   async function fetchSchedules() {
     if (!id) return;
+    const seq = ++requestSeq.current;
     setLoading(true);
     try {
-      const data = await getPaymentSchedules(id, 50, 0, showInactive);
+      const data = await getPaymentSchedules(id, 50, 0, showInactive, trimmedSearch || undefined);
+      if (seq !== requestSeq.current) return;
       setSchedules(data);
       setHasMore(data.length === 50);
       setError('');
     } catch (err) {
+      if (seq !== requestSeq.current) return;
       setError(getErrorMessage(err, 'Failed to load payment schedules'));
     } finally {
-      setLoading(false);
+      if (seq === requestSeq.current) setLoading(false);
     }
   }
 
   async function loadMore() {
     if (!id || loadingMore) return;
+    const seq = ++requestSeq.current;
     setLoadingMore(true);
     try {
-      const data = await getPaymentSchedules(id, 50, schedules.length, showInactive);
+      const data = await getPaymentSchedules(
+        id,
+        50,
+        schedules.length,
+        showInactive,
+        trimmedSearch || undefined,
+      );
+      if (seq !== requestSeq.current) return;
       setSchedules((prev) => [...prev, ...data]);
       setHasMore(data.length === 50);
     } catch (err) {
+      if (seq !== requestSeq.current) return;
       setError(getErrorMessage(err, 'Failed to load more payment schedules'));
     } finally {
       setLoadingMore(false);
@@ -52,15 +81,7 @@ export default function PaymentSchedulesPage() {
 
   useEffect(() => {
     fetchSchedules();
-  }, [id, showInactive]);
-
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center py-20">
-        <Spinner size="lg" />
-      </div>
-    );
-  }
+  }, [id, showInactive, trimmedSearch]);
 
   return (
     <div>
@@ -84,17 +105,44 @@ export default function PaymentSchedulesPage() {
         </Button>
       </div>
 
-      <Checkbox isSelected={showInactive} onValueChange={setShowInactive} className="mb-4">
-        Show inactive
-      </Checkbox>
+      <div className="flex flex-wrap items-center gap-4 mb-4">
+        <SearchInput
+          value={search}
+          onValueChange={setSearch}
+          placeholder="Search payment schedules…"
+          ariaLabel="Search payment schedules"
+          className="w-full sm:max-w-xs"
+        />
+        <Checkbox isSelected={showInactive} onValueChange={setShowInactive}>
+          Show inactive
+        </Checkbox>
+      </div>
 
-      {error ? (
+      {loading ? (
+        <div className="flex items-center justify-center py-20">
+          <Spinner size="lg" />
+        </div>
+      ) : error ? (
         <ErrorMessage message={error} onRetry={fetchSchedules} />
       ) : schedules.length === 0 ? (
-        <div className="text-center py-16 animate-fade-in-up">
-          <p className="text-app-muted text-lg mb-2">No payment schedules yet</p>
-          <p className="text-app-muted text-sm">Create your first schedule to start tracking recurring payments.</p>
-        </div>
+        trimmedSearch ? (
+          <div className="text-center py-16 animate-fade-in-up">
+            <p className="text-app-muted text-lg mb-2">
+              No payment schedules match &quot;{trimmedSearch}&quot;
+            </p>
+            <p className="text-app-muted text-sm mb-4">Try a different search term.</p>
+            <Button variant="light" onPress={() => setSearch('')}>
+              Clear search
+            </Button>
+          </div>
+        ) : (
+          <div className="text-center py-16 animate-fade-in-up">
+            <p className="text-app-muted text-lg mb-2">No payment schedules yet</p>
+            <p className="text-app-muted text-sm">
+              Create your first schedule to start tracking recurring payments.
+            </p>
+          </div>
+        )
       ) : (
         <>
           <div className="hidden sm:block">
@@ -110,10 +158,14 @@ export default function PaymentSchedulesPage() {
                 <TableColumn key="name">Name</TableColumn>
                 <TableColumn key="payee">Payee</TableColumn>
                 <TableColumn key="account">Account</TableColumn>
-                <TableColumn key="amount" align="end">Amount</TableColumn>
+                <TableColumn key="amount" align="end">
+                  Amount
+                </TableColumn>
                 <TableColumn key="schedule">Schedule</TableColumn>
                 <TableColumn key="status">Status</TableColumn>
-                <TableColumn key="actions" hideHeader>Actions</TableColumn>
+                <TableColumn key="actions" hideHeader>
+                  Actions
+                </TableColumn>
               </TableHeader>
               <TableBody>
                 {schedules.map((s) => {
@@ -133,7 +185,9 @@ export default function PaymentSchedulesPage() {
                       <TableCell className="font-medium">{s.name}</TableCell>
                       <TableCell>{s.payeeName || '—'}</TableCell>
                       <TableCell>{s.accountName}</TableCell>
-                      <TableCell className={`text-right font-semibold tabular-nums ${isExpense ? 'text-danger' : 'text-success'}`}>
+                      <TableCell
+                        className={`text-right font-semibold tabular-nums ${isExpense ? 'text-danger' : 'text-success'}`}
+                      >
                         {isExpense ? '-' : '+'}
                         <Money amount={absAmt} currency={currency} locale={numberLocale} />
                       </TableCell>
@@ -197,7 +251,9 @@ export default function PaymentSchedulesPage() {
                         </div>
                       </div>
                       <div className="flex flex-col items-end shrink-0 gap-2">
-                        <span className={`text-sm font-semibold tabular-nums ${isExpense ? 'text-danger' : 'text-success'}`}>
+                        <span
+                          className={`text-sm font-semibold tabular-nums ${isExpense ? 'text-danger' : 'text-success'}`}
+                        >
                           {isExpense ? '-' : '+'}
                           <Money amount={absAmt} currency={currency} locale={numberLocale} />
                         </span>

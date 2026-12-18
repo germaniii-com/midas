@@ -1,4 +1,4 @@
-import { eq, and, sql, inArray, count } from 'drizzle-orm';
+import { eq, and, sql, inArray, count, or } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
 import { db } from '../db/index.js';
 import {
@@ -11,6 +11,7 @@ import {
   transactionAttachments,
 } from '../db/schema.js';
 import { storage } from '../storage/index.js';
+import { likeContains, parseSearchTerms } from './search.js';
 
 export interface Transaction {
   id: string;
@@ -68,6 +69,7 @@ export interface ListTransactionsFilters {
   categoryId?: string;
   limit?: number;
   offset?: number;
+  search?: string;
 }
 
 function flipAmount(amount: string): string {
@@ -78,7 +80,13 @@ export async function listTransactions(
   binderId: string,
   filters: ListTransactionsFilters = {},
 ): Promise<{ transactions: TransactionWithDetails[]; totalAmount: string }> {
-  const { accountId, categoryId, limit: limitParam = 50, offset: offsetParam = 0 } = filters;
+  const {
+    accountId,
+    categoryId,
+    search,
+    limit: limitParam = 50,
+    offset: offsetParam = 0,
+  } = filters;
   const limit = Math.min(Math.max(limitParam, 1), 500);
   const offset = Math.max(offsetParam, 0);
 
@@ -101,11 +109,34 @@ export async function listTransactions(
   const counterpartTx = alias(transactions, 'counterpart_tx');
   const transferAccount = alias(accounts, 'transfer_account');
 
+  for (const term of parseSearchTerms(search)) {
+    const tagMatch = sql`EXISTS (
+      SELECT 1 FROM ${transactionTags}
+      INNER JOIN ${tags} ON ${tags.id} = ${transactionTags.tagId}
+      WHERE ${transactionTags.transactionId} = ${transactions.id}
+        AND ${likeContains(tags.name, term)}
+    )`;
+    const condition = or(
+      likeContains(payees.name, term),
+      likeContains(accounts.name, term),
+      likeContains(transferAccount.name, term),
+      likeContains(transactions.notes, term),
+      likeContains(transactions.amount, term),
+      likeContains(transactions.date, term),
+      tagMatch,
+    );
+    if (condition) whereConditions.push(condition);
+  }
+
   const [totalRow] = await db
     .select({
       total: sql<string>`COALESCE(SUM(CAST(${transactions.amount} AS REAL)), 0)`,
     })
     .from(transactions)
+    .leftJoin(accounts, eq(transactions.accountId, accounts.id))
+    .leftJoin(payees, eq(transactions.payeeId, payees.id))
+    .leftJoin(counterpartTx, eq(transactions.transferId, counterpartTx.id))
+    .leftJoin(transferAccount, eq(counterpartTx.accountId, transferAccount.id))
     .where(and(...whereConditions));
 
   const totalAmount = totalRow?.total || '0';

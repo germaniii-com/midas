@@ -18,8 +18,20 @@ export interface UpdateTagData {
   color?: string;
 }
 
-export function getTags(binderId: string): Promise<Tag[]> {
-  return callApi('getTags', `/api/binders/${binderId}/tags`, undefined, binderId);
+export function getTags(binderId: string, search?: string): Promise<Tag[]> {
+  const trimmed = search?.trim();
+  const filters = { search: trimmed || undefined };
+  const params = new URLSearchParams();
+  if (trimmed) params.set('search', trimmed);
+  const qs = params.toString();
+
+  return callApi(
+    'getTags',
+    `/api/binders/${binderId}/tags${qs ? `?${qs}` : ''}`,
+    undefined,
+    binderId,
+    filters,
+  );
 }
 
 export function getTag(binderId: string, tagId: string): Promise<Tag> {

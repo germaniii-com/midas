@@ -66,6 +66,7 @@ export interface TransactionFilters {
   categoryId?: string;
   limit?: number;
   offset?: number;
+  search?: string;
 }
 
 export function getTransactions(
@@ -74,13 +75,22 @@ export function getTransactions(
   categoryId?: string,
   limit?: number,
   offset?: number,
+  search?: string,
 ): Promise<GetTransactionsResponse> {
-  const filters: TransactionFilters = { accountId, categoryId, limit, offset };
+  const trimmed = search?.trim();
+  const filters: TransactionFilters = {
+    accountId,
+    categoryId,
+    limit,
+    offset,
+    search: trimmed || undefined,
+  };
   const params = new URLSearchParams();
   if (accountId) params.set('accountId', accountId);
   if (categoryId) params.set('categoryId', categoryId);
   if (limit !== undefined) params.set('limit', String(limit));
   if (offset !== undefined) params.set('offset', String(offset));
+  if (trimmed) params.set('search', trimmed);
   const qs = params.toString();
 
   return callApi(

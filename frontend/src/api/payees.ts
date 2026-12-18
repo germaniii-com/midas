@@ -7,8 +7,20 @@ export interface Payee {
   createdAt: string | null;
 }
 
-export function getPayees(binderId: string): Promise<Payee[]> {
-  return callApi('getPayees', `/api/binders/${binderId}/payees`, undefined, binderId);
+export function getPayees(binderId: string, search?: string): Promise<Payee[]> {
+  const trimmed = search?.trim();
+  const filters = { search: trimmed || undefined };
+  const params = new URLSearchParams();
+  if (trimmed) params.set('search', trimmed);
+  const qs = params.toString();
+
+  return callApi(
+    'getPayees',
+    `/api/binders/${binderId}/payees${qs ? `?${qs}` : ''}`,
+    undefined,
+    binderId,
+    filters,
+  );
 }
 
 export function createPayee(binderId: string, name: string): Promise<Payee> {

@@ -15,8 +15,20 @@ export interface UpdateCategoryData {
   name?: string;
 }
 
-export function getCategories(binderId: string): Promise<Category[]> {
-  return callApi('getCategories', `/api/binders/${binderId}/categories`, undefined, binderId);
+export function getCategories(binderId: string, search?: string): Promise<Category[]> {
+  const trimmed = search?.trim();
+  const filters = { search: trimmed || undefined };
+  const params = new URLSearchParams();
+  if (trimmed) params.set('search', trimmed);
+  const qs = params.toString();
+
+  return callApi(
+    'getCategories',
+    `/api/binders/${binderId}/categories${qs ? `?${qs}` : ''}`,
+    undefined,
+    binderId,
+    filters,
+  );
 }
 
 export function getCategory(binderId: string, categoryId: string): Promise<Category> {

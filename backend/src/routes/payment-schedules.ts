@@ -69,10 +69,10 @@ export async function paymentScheduleRoutes(app: FastifyInstance) {
 
   app.get<{
     Params: { id: string };
-    Querystring: { limit?: string; offset?: string; includeInactive?: string };
+    Querystring: { limit?: string; offset?: string; includeInactive?: string; search?: string };
   }>('/binders/:id/payment-schedules', async (req, reply) => {
     const { id } = req.params;
-    const { limit: limitStr, offset: offsetStr, includeInactive } = req.query;
+    const { limit: limitStr, offset: offsetStr, includeInactive, search } = req.query;
     const limit = Math.min(Math.max(parseInt(limitStr || '50') || 50, 1), 500);
     const offset = Math.max(parseInt(offsetStr || '0') || 0, 0);
 
@@ -80,6 +80,7 @@ export async function paymentScheduleRoutes(app: FastifyInstance) {
       limit,
       offset,
       includeInactive: includeInactive === 'true',
+      search,
     });
     return reply.send(rows);
   });

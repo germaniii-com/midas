@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Button, Card, CardBody, Spinner } from '@heroui/react';
 import { PlusIcon } from '@heroicons/react/24/outline';
 import { getPayees, type Payee } from '../../../api/payees';
+import { useDebouncedValue } from '../../../hooks/useDebouncedValue';
 import { getErrorMessage } from '../../../utils/toast';
 import { ErrorMessage } from '../../../components/ErrorMessage';
+import { SearchInput } from '../../../components/SearchInput';
 
 export default function PayeesPage() {
   const { id } = useParams<{ id: string }>();
@@ -12,32 +14,30 @@ export default function PayeesPage() {
   const [payees, setPayees] = useState<Payee[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [search, setSearch] = useState('');
+  const trimmedSearch = useDebouncedValue(search, 250).trim();
+  const requestSeq = useRef(0);
 
   async function fetchPayees() {
     if (!id) return;
+    const seq = ++requestSeq.current;
     setLoading(true);
     try {
-      const data = await getPayees(id);
+      const data = await getPayees(id, trimmedSearch || undefined);
+      if (seq !== requestSeq.current) return;
       setPayees(data);
       setError('');
     } catch (err) {
+      if (seq !== requestSeq.current) return;
       setError(getErrorMessage(err, 'Failed to load payees'));
     } finally {
-      setLoading(false);
+      if (seq === requestSeq.current) setLoading(false);
     }
   }
 
   useEffect(() => {
     fetchPayees();
-  }, [id]);
-
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center py-20">
-        <Spinner size="lg" />
-      </div>
-    );
-  }
+  }, [id, trimmedSearch]);
 
   return (
     <div>
@@ -52,15 +52,39 @@ export default function PayeesPage() {
         </Button>
       </div>
 
-      {error ? (
+      <SearchInput
+        value={search}
+        onValueChange={setSearch}
+        placeholder="Search payees…"
+        ariaLabel="Search payees"
+        className="mb-4 w-full sm:max-w-sm"
+      />
+
+      {loading ? (
+        <div className="flex items-center justify-center py-20">
+          <Spinner size="lg" />
+        </div>
+      ) : error ? (
         <ErrorMessage message={error} onRetry={fetchPayees} />
       ) : payees.length === 0 ? (
-        <div className="text-center py-16 animate-fade-in-up">
-          <p className="text-app-muted text-lg mb-2">No payees yet</p>
-          <p className="text-app-muted text-sm">
-            Payees are created automatically when you add transactions.
-          </p>
-        </div>
+        trimmedSearch ? (
+          <div className="text-center py-16 animate-fade-in-up">
+            <p className="text-app-muted text-lg mb-2">
+              No payees match &quot;{trimmedSearch}&quot;
+            </p>
+            <p className="text-app-muted text-sm mb-4">Try a different search term.</p>
+            <Button variant="light" onPress={() => setSearch('')}>
+              Clear search
+            </Button>
+          </div>
+        ) : (
+          <div className="text-center py-16 animate-fade-in-up">
+            <p className="text-app-muted text-lg mb-2">No payees yet</p>
+            <p className="text-app-muted text-sm">
+              Payees are created automatically when you add transactions.
+            </p>
+          </div>
+        )
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {payees.map((payee, i) => (
@@ -72,9 +96,7 @@ export default function PayeesPage() {
               onPress={() => navigate(`/binders/${id}/payees/${payee.id}`)}
             >
               <CardBody className="flex flex-row items-center gap-3">
-                <span className="flex-1 truncate text-sm font-medium">
-                  {payee.name}
-                </span>
+                <span className="flex-1 truncate text-sm font-medium">{payee.name}</span>
               </CardBody>
             </Card>
           ))}
