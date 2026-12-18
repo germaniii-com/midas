@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { Button, Input, Card, CardBody, Spinner } from '@heroui/react';
-import { EyeIcon, EyeSlashIcon } from '@heroicons/react/24/outline';
+import { Button, Input, Card, CardBody } from '@heroui/react';
 import { useTheme } from '../../hooks/useTheme';
 import { useServer } from '../../hooks/useServer';
 import ThemeSelectorButton from '../../components/ThemeSelectorButton';
+import PasswordInput from '../../components/PasswordInput';
 import { getErrorMessage } from '../../utils/toast';
 
 export default function ServerSelector() {
@@ -11,7 +11,6 @@ export default function ServerSelector() {
   const { connect, recentServers } = useServer();
   const [url, setUrl] = useState('');
   const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
   const [connecting, setConnecting] = useState(false);
   const [error, setError] = useState('');
 
@@ -55,42 +54,37 @@ export default function ServerSelector() {
       </div>
 
       <div className="flex flex-col gap-4 animate-fade-in-up">
-        <p className="text-app-muted text-sm text-center">
-          Connect to a Midas server
-        </p>
+        <p className="text-app-muted text-sm text-center">Connect to a Midas server</p>
 
         <Input
           label="Server URL"
           value={url}
-          onValueChange={(v) => { setUrl(v); setError(''); }}
+          onValueChange={(v) => {
+            setUrl(v);
+            setError('');
+          }}
           placeholder="http://192.168.1.100:5001"
           description="Host and port of the Midas server"
           isInvalid={!!error}
           errorMessage={error || undefined}
           isDisabled={connecting}
-          onKeyDown={(e) => { if (e.key === 'Enter') handleConnect(); }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') handleConnect();
+          }}
         />
 
-        <Input
+        <PasswordInput
           label="Server Password (optional)"
-          type={showPassword ? 'text' : 'password'}
           value={password}
-          onValueChange={(v) => { setPassword(v); setError(''); }}
-          isDisabled={connecting}
+          onValueChange={(v) => {
+            setPassword(v);
+            setError('');
+          }}
           description="Required only if the server has a sync password configured"
-          endContent={
-            <Button
-              isIconOnly
-              variant="light"
-              size="sm"
-              onPress={() => setShowPassword(!showPassword)}
-              aria-label={showPassword ? 'Hide password' : 'Show password'}
-              className="data-[hover=true]:bg-transparent min-w-0 h-auto p-0"
-            >
-              {showPassword ? <EyeSlashIcon width={18} /> : <EyeIcon width={18} />}
-            </Button>
-          }
-          onKeyDown={(e) => { if (e.key === 'Enter') handleConnect(); }}
+          isDisabled={connecting}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') handleConnect();
+          }}
         />
 
         <Button

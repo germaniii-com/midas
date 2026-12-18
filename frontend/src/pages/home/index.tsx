@@ -1,6 +1,16 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Button, Card, CardBody, Spinner, Modal, ModalContent, ModalHeader, ModalBody, ModalFooter } from '@heroui/react';
+import {
+  Button,
+  Card,
+  CardBody,
+  Spinner,
+  Modal,
+  ModalContent,
+  ModalHeader,
+  ModalBody,
+  ModalFooter,
+} from '@heroui/react';
 import { PlusIcon, ArrowUpTrayIcon, CloudArrowDownIcon } from '@heroicons/react/24/outline';
 import { getBinders, type Binder } from '../../api/binders';
 import { getErrorMessage } from '../../utils/toast';
@@ -12,6 +22,8 @@ import BinderCard from './components/BinderCard';
 import BinderLoginModal from './components/BinderLoginModal';
 import BinderImportModal from './components/BinderImportModal';
 import PullRemoteModal from './components/PullRemoteModal';
+import ChangePasswordModal from '../../components/ChangePasswordModal';
+import DeleteBinderModal from '../../components/DeleteBinderModal';
 
 export default function HomePage() {
   const navigate = useNavigate();
@@ -20,6 +32,8 @@ export default function HomePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [selectedBinder, setSelectedBinder] = useState<Binder | null>(null);
+  const [changePasswordBinder, setChangePasswordBinder] = useState<Binder | null>(null);
+  const [deleteTargetBinder, setDeleteTargetBinder] = useState<Binder | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [pullRemoteOpen, setPullRemoteOpen] = useState(false);
   const [serverInfoOpen, setServerInfoOpen] = useState(false);
@@ -63,7 +77,11 @@ export default function HomePage() {
               className="text-xs text-app-muted h-8 px-2 active:scale-90 transition-all duration-150"
             >
               {(() => {
-                try { return new URL(apiUrl).hostname; } catch { return apiUrl; }
+                try {
+                  return new URL(apiUrl).hostname;
+                } catch {
+                  return apiUrl;
+                }
               })()}
             </Button>
             <ThemeSelectorButton theme={theme} onSelect={setTheme} />
@@ -86,7 +104,11 @@ export default function HomePage() {
             className="text-xs text-app-muted h-8 px-2 active:scale-90 transition-all duration-150"
           >
             {(() => {
-              try { return new URL(apiUrl).hostname; } catch { return apiUrl; }
+              try {
+                return new URL(apiUrl).hostname;
+              } catch {
+                return apiUrl;
+              }
             })()}
           </Button>
           <ThemeSelectorButton theme={theme} onSelect={setTheme} />
@@ -94,48 +116,71 @@ export default function HomePage() {
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <Card isPressable onPress={() => setImportOpen(true)} className="w-full min-h-[120px] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md active:scale-[0.98]">
+        <Card
+          isPressable
+          onPress={() => setImportOpen(true)}
+          className="w-full min-h-[120px] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md active:scale-[0.98]"
+        >
           <CardBody className="flex flex-col items-center justify-center p-5 gap-2">
             <ArrowUpTrayIcon width={24} className="text-app-muted" />
             <span className="text-app-muted font-medium">Import Binder</span>
           </CardBody>
         </Card>
-        <Card isPressable onPress={() => setPullRemoteOpen(true)} className="w-full min-h-[120px] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md active:scale-[0.98]">
+        <Card
+          isPressable
+          onPress={() => setPullRemoteOpen(true)}
+          className="w-full min-h-[120px] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md active:scale-[0.98]"
+        >
           <CardBody className="flex flex-col items-center justify-center p-5 gap-2">
             <CloudArrowDownIcon width={24} className="text-app-muted" />
             <span className="text-app-muted font-medium">Pull From Remote Server</span>
           </CardBody>
         </Card>
-        <Card isPressable onPress={() => navigate('/create')} className="w-full min-h-[120px] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md active:scale-[0.98]">
+        <Card
+          isPressable
+          onPress={() => navigate('/create')}
+          className="w-full min-h-[120px] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md active:scale-[0.98]"
+        >
           <CardBody className="flex flex-col items-center justify-center p-5 gap-2">
             <PlusIcon width={24} className="text-app-muted" />
             <span className="text-app-muted font-medium">Create Binder</span>
           </CardBody>
         </Card>
         {binders.map((binder, i) => (
-          <div key={binder.id} className="animate-fade-in-up animate-fill-both" style={{ animationDelay: `${i * 80}ms` }}>
+          <div
+            key={binder.id}
+            className="animate-fade-in-up animate-fill-both"
+            style={{ animationDelay: `${i * 80}ms` }}
+          >
             <BinderCard
               binder={binder}
               onPress={() => setSelectedBinder(binder)}
+              onChangePassword={() => setChangePasswordBinder(binder)}
+              onDelete={() => setDeleteTargetBinder(binder)}
             />
           </div>
         ))}
       </div>
 
-      <BinderLoginModal
-        binder={selectedBinder}
-        onClose={() => setSelectedBinder(null)}
+      <BinderLoginModal binder={selectedBinder} onClose={() => setSelectedBinder(null)} />
+      <ChangePasswordModal
+        binder={changePasswordBinder}
+        onClose={() => setChangePasswordBinder(null)}
       />
-      <BinderImportModal
-        isOpen={importOpen}
-        onClose={() => setImportOpen(false)}
+      <DeleteBinderModal
+        binder={deleteTargetBinder}
+        onClose={() => setDeleteTargetBinder(null)}
+        onDeleted={(deletedId) => setBinders((prev) => prev.filter((b) => b.id !== deletedId))}
       />
-      <PullRemoteModal
-        isOpen={pullRemoteOpen}
-        onClose={() => setPullRemoteOpen(false)}
-      />
+      <BinderImportModal isOpen={importOpen} onClose={() => setImportOpen(false)} />
+      <PullRemoteModal isOpen={pullRemoteOpen} onClose={() => setPullRemoteOpen(false)} />
 
-      <Modal isOpen={serverInfoOpen} onClose={() => setServerInfoOpen(false)} placement="center" backdrop="blur">
+      <Modal
+        isOpen={serverInfoOpen}
+        onClose={() => setServerInfoOpen(false)}
+        placement="center"
+        backdrop="blur"
+      >
         <ModalContent>
           <ModalHeader className="justify-center text-lg">Connected to server</ModalHeader>
           <ModalBody>

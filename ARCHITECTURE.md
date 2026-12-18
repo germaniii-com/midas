@@ -74,12 +74,21 @@ The following business logic should be extracted from `backend/src/routes/` into
 ```typescript
 // @midas/core/src/services/binders.ts
 
+export interface BinderCredential {
+  password?: string;
+  serverPassword?: string;
+}
+
 export async function listBinders(): Promise<Binder[]>
 export async function getBinder(id: string): Promise<Binder | null>
 export async function createBinder(input: { name: string; password: string; description?: string; currency?: string }): Promise<Binder>
 export async function updateBinder(id: string, input: { name?: string; currency?: string }): Promise<Binder>
-export async function loginBinder(name: string, password: string): Promise<{ id: string; name: string }>
+export async function loginBinder(name: string, credential: BinderCredential): Promise<{ id: string; name: string }>
+export async function changeBinderPassword(id: string, input: { newPassword: string } & BinderCredential): Promise<void>
+export async function deleteBinder(id: string, credential: BinderCredential): Promise<void>
 ```
+
+`BinderCredential` authorizes with the binder's own password or, as a "Forgot password?" fallback, the server password (`SERVER_PASSWORD`). `deleteBinder` also removes the binder's attachment files from storage and relies on FK cascades for all child rows; callers stop auto-sync timers for the binder's sync targets.
 
 **API Endpoints:**
 | Method | Endpoint | Description |
@@ -88,7 +97,9 @@ export async function loginBinder(name: string, password: string): Promise<{ id:
 | GET | `/binders/:id` | Get binder by ID |
 | POST | `/binders` | Create new binder |
 | PUT | `/binders/:id` | Update binder |
-| POST | `/binders/login` | Authenticate binder |
+| PUT | `/binders/:id/password` | Change binder password |
+| DELETE | `/binders/:id` | Delete binder (binder or server password in body) |
+| POST | `/binders/login` | Authenticate binder (binder or server password) |
 
 ---
 

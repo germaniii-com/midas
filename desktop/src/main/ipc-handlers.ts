@@ -49,8 +49,22 @@ export function registerIpcHandlers() {
     return getCore().updateBinder(id, data as never);
   });
 
-  ipcMain.handle('binders:login', async (_e, name: string, password: string) => {
-    return getCore().loginBinder(name, password);
+  ipcMain.handle('binders:login', async (_e, name: string, credential: unknown) => {
+    return getCore().loginBinder(name, credential as never);
+  });
+
+  ipcMain.handle('binders:change-password', async (_e, id: string, data: unknown) => {
+    await getCore().changeBinderPassword(id, data as never);
+  });
+
+  ipcMain.handle('binders:delete', async (_e, id: string, credential: unknown) => {
+    // Fetch targets before deleting — their rows cascade-delete with the binder.
+    const targets = await getCore().listSyncTargets(id);
+    await getCore().deleteBinder(id, credential as never);
+    const scheduler = SyncScheduler.getInstance();
+    for (const target of targets) {
+      scheduler.remove(target.id);
+    }
   });
 
   ipcMain.handle('binders:export', async (_e, id: string) => {

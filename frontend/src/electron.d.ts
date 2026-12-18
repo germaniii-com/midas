@@ -1,4 +1,10 @@
-import type { Binder, CreateBinderData, UpdateBinderData } from './api/binders';
+import type {
+  Binder,
+  BinderCredential,
+  ChangeBinderPasswordData,
+  CreateBinderData,
+  UpdateBinderData,
+} from './api/binders';
 import type { Account, CategorySum, CreateAccountData, UpdateAccountData } from './api/accounts';
 import type {
   CreateTransactionData,
@@ -35,7 +41,12 @@ declare global {
     getBinderById(id: string): Promise<Binder>;
     createBinder(data: CreateBinderData): Promise<Binder>;
     updateBinder(id: string, data: UpdateBinderData): Promise<Binder>;
-    loginToBinder(name: string, password: string): Promise<{ id: string; name: string }>;
+    loginToBinder(
+      name: string,
+      credential: BinderCredential,
+    ): Promise<{ id: string; name: string }>;
+    changeBinderPassword(id: string, data: ChangeBinderPasswordData): Promise<void>;
+    deleteBinder(id: string, credential: BinderCredential): Promise<void>;
     exportBinder(id: string): Promise<ArrayBuffer>;
     importBinder(file: ArrayBuffer, fields: Record<string, string>): Promise<Binder>;
     importActualBinder(file: ArrayBuffer, fields: Record<string, string>): Promise<Binder>;

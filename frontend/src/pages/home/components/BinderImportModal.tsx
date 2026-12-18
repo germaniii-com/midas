@@ -11,8 +11,8 @@ import {
   Select,
   SelectItem,
 } from '@heroui/react';
-import { EyeIcon, EyeSlashIcon } from '@heroicons/react/24/outline';
 import { importBinder, importActualBinder } from '../../../api/binders';
+import PasswordInput from '../../../components/PasswordInput';
 import { currencies } from '../../../constants/currencies';
 import { toastSuccess, toastError, getErrorMessage } from '../../../utils/toast';
 
@@ -36,7 +36,6 @@ export default function BinderImportModal({ isOpen, onClose }: BinderImportModal
   const [password, setPassword] = useState('');
   const [description, setDescription] = useState('');
   const [currency, setCurrency] = useState('USD');
-  const [showPassword, setShowPassword] = useState(false);
   const [importing, setImporting] = useState(false);
   const [error, setError] = useState('');
 
@@ -103,7 +102,6 @@ export default function BinderImportModal({ isOpen, onClose }: BinderImportModal
     setPassword('');
     setDescription('');
     setCurrency('USD');
-    setShowPassword(false);
     setError('');
     setImporting(false);
     setImportType('native');
@@ -150,29 +148,22 @@ export default function BinderImportModal({ isOpen, onClose }: BinderImportModal
           <Input
             label="Name"
             value={name}
-            onValueChange={(v) => { setName(v); setError(''); }}
+            onValueChange={(v) => {
+              setName(v);
+              setError('');
+            }}
             placeholder="Leave empty to use original name"
           />
-          <Input
+          <PasswordInput
             label="Password"
-            type={showPassword ? 'text' : 'password'}
             value={password}
-            onValueChange={(v) => { setPassword(v); setError(''); }}
+            onValueChange={(v) => {
+              setPassword(v);
+              setError('');
+            }}
             isRequired
             isInvalid={!!error && !!file}
             errorMessage={!!file ? error : undefined}
-            endContent={
-              <Button
-                isIconOnly
-                variant="light"
-                size="sm"
-                onPress={() => setShowPassword(!showPassword)}
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
-                className="data-[hover=true]:bg-transparent min-w-0 h-auto p-0"
-              >
-                {showPassword ? <EyeSlashIcon width={18} /> : <EyeIcon width={18} />}
-              </Button>
-            }
           />
           <Input
             label="Description"
@@ -192,9 +183,7 @@ export default function BinderImportModal({ isOpen, onClose }: BinderImportModal
               <SelectItem key={c.value}>{c.label}</SelectItem>
             ))}
           </Select>
-          {error && !file && (
-            <p className="text-danger text-sm">{error}</p>
-          )}
+          {error && !file && <p className="text-danger text-sm">{error}</p>}
         </ModalBody>
         <ModalFooter>
           <Button variant="flat" onPress={handleClose}>

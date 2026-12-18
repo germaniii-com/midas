@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Button, Input, Select, SelectItem } from '@heroui/react';
 import { ArrowLeftIcon } from '@heroicons/react/24/outline';
 import { createBinder } from '../../api/binders';
+import PasswordInput from '../../components/PasswordInput';
 import { toastSuccess, toastError, getErrorMessage } from '../../utils/toast';
 import { currencies } from '../../constants/currencies';
 
@@ -55,9 +56,7 @@ export default function CreateBinder() {
         Back
       </Button>
 
-      <h1 className="text-2xl font-bold mb-6">
-        New Binder
-      </h1>
+      <h1 className="text-2xl font-bold mb-6">New Binder</h1>
 
       <div className="flex flex-col gap-4">
         <Input
@@ -71,9 +70,8 @@ export default function CreateBinder() {
           isRequired
           isInvalid={!!error && !name.trim()}
         />
-        <Input
+        <PasswordInput
           label="Password"
-          type="password"
           placeholder="Choose a password"
           value={password}
           onValueChange={(v) => {
@@ -101,15 +99,8 @@ export default function CreateBinder() {
           value={description}
           onValueChange={setDescription}
         />
-        {error && (
-          <p className="text-danger text-sm">{error}</p>
-        )}
-        <Button
-          color="primary"
-          onPress={handleSubmit}
-          isLoading={submitting}
-          className="mt-2"
-        >
+        {error && <p className="text-danger text-sm">{error}</p>}
+        <Button color="primary" onPress={handleSubmit} isLoading={submitting} className="mt-2">
           Create
         </Button>
       </div>

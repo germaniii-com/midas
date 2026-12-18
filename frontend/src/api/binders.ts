@@ -1,4 +1,4 @@
-import { callApi, callApiArrayBuffer, uploadForm } from './transport';
+import { callApi, callApiArrayBuffer, callApiVoid, uploadForm } from './transport';
 
 export interface Binder {
   id: string;
@@ -6,6 +6,13 @@ export interface Binder {
   description: string | null;
   currency: string;
 }
+
+export interface BinderCredential {
+  password?: string;
+  serverPassword?: string;
+}
+
+export type ChangeBinderPasswordData = BinderCredential & { newPassword: string };
 
 export interface UpdateBinderData {
   name?: string;
@@ -42,7 +49,7 @@ export function createBinder(data: CreateBinderData): Promise<Binder> {
 
 export function loginToBinder(
   name: string,
-  password: string,
+  credential: BinderCredential,
 ): Promise<{ id: string; name: string }> {
   return callApi(
     'loginToBinder',
@@ -50,10 +57,38 @@ export function loginToBinder(
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, password }),
+      body: JSON.stringify({ name, ...credential }),
     },
     name,
-    password,
+    credential,
+  );
+}
+
+export function changeBinderPassword(id: string, data: ChangeBinderPasswordData): Promise<void> {
+  return callApiVoid(
+    'changeBinderPassword',
+    `/api/binders/${id}/password`,
+    {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    },
+    id,
+    data,
+  );
+}
+
+export function deleteBinder(id: string, credential: BinderCredential): Promise<void> {
+  return callApiVoid(
+    'deleteBinder',
+    `/api/binders/${id}`,
+    {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(credential),
+    },
+    id,
+    credential,
   );
 }
 

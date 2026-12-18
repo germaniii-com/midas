@@ -1,9 +1,17 @@
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { Button, Input, Select, SelectItem, Progress, Tooltip } from '@heroui/react';
-import { PlusIcon, TrashIcon, ArrowPathIcon, XMarkIcon, CheckCircleIcon, ExclamationCircleIcon, ArrowDownTrayIcon } from '@heroicons/react/24/outline';
+import {
+  PlusIcon,
+  TrashIcon,
+  ArrowPathIcon,
+  CheckCircleIcon,
+  ExclamationCircleIcon,
+  ArrowDownTrayIcon,
+} from '@heroicons/react/24/outline';
 import { useSync } from '../../../hooks/useSync';
 import { exportRemoteBinder } from '../../../api/sync';
+import PasswordInput from '../../../components/PasswordInput';
 import { toastSuccess, toastError, getErrorMessage } from '../../../utils/toast';
 
 const AUTO_SYNC_OPTIONS = [
@@ -18,7 +26,8 @@ const AUTO_SYNC_OPTIONS = [
 
 export default function SyncSection() {
   const { id: binderId } = useParams<{ id: string }>();
-  const { targets, statuses, loading, syncingIds, addTarget, removeTarget, triggerSync } = useSync();
+  const { targets, statuses, loading, syncingIds, addTarget, removeTarget, triggerSync } =
+    useSync();
   const [showForm, setShowForm] = useState(false);
   const [host, setHost] = useState('');
   const [password, setPassword] = useState('');
@@ -160,22 +169,62 @@ export default function SyncSection() {
           </Button>
         )}
       </div>
-      <p className="text-sm text-app-muted mb-3">
-        Sync this binder with other backend instances
-      </p>
+      <p className="text-sm text-app-muted mb-3">Sync this binder with other backend instances</p>
 
       {showForm && (
-        <div className="mb-4 p-3 rounded-xl space-y-3" style={{ backgroundColor: 'var(--color-surface-primary)' }}>
-          <Input label="Host" placeholder="https://other-instance:5000" value={host} onValueChange={setHost} size="sm" />
-          <Input label="Sync password" type="password" placeholder="Remote server password" value={password} onValueChange={setPassword} size="sm" />
-          <Select label="Auto-sync" size="sm" selectedKeys={[autoSync]} onSelectionChange={(keys) => { const v = Array.from(keys)[0]; if (v !== undefined) setAutoSync(String(v)); }}>
+        <div
+          className="mb-4 p-3 rounded-xl space-y-3"
+          style={{ backgroundColor: 'var(--color-surface-primary)' }}
+        >
+          <Input
+            label="Host"
+            placeholder="https://other-instance:5000"
+            value={host}
+            onValueChange={setHost}
+            size="sm"
+          />
+          <PasswordInput
+            label="Sync password"
+            placeholder="Remote server password"
+            value={password}
+            onValueChange={setPassword}
+            size="sm"
+          />
+          <Select
+            label="Auto-sync"
+            size="sm"
+            selectedKeys={[autoSync]}
+            onSelectionChange={(keys) => {
+              const v = Array.from(keys)[0];
+              if (v !== undefined) setAutoSync(String(v));
+            }}
+          >
             {AUTO_SYNC_OPTIONS.map((opt) => (
               <SelectItem key={opt.value}>{opt.label}</SelectItem>
             ))}
           </Select>
           <div className="flex gap-2">
-            <Button color="primary" size="sm" onPress={handleAdd} isLoading={saving} isDisabled={!host.trim() || !password.trim()}>Add</Button>
-            <Button size="sm" variant="flat" onPress={() => { setShowForm(false); setHost(''); setPassword(''); setAutoSync(''); }}>Cancel</Button>
+            <Button
+              color="primary"
+              size="sm"
+              onPress={handleAdd}
+              isLoading={saving}
+              isDisabled={!host.trim() || !password.trim()}
+            >
+              Add
+            </Button>
+            <Button
+              size="sm"
+              variant="flat"
+              onPress={() => {
+                setShowForm(false);
+                setHost('');
+                setPassword('');
+                setAutoSync('');
+              }}
+            >
+              Cancel
+            </Button>
           </div>
         </div>
       )}
@@ -189,7 +238,11 @@ export default function SyncSection() {
           {targets.map((target) => {
             const isSyncing = syncingIds.has(target.id);
             return (
-              <div key={target.id} className="p-3 rounded-xl" style={{ backgroundColor: 'var(--color-surface-primary)' }}>
+              <div
+                key={target.id}
+                className="p-3 rounded-xl"
+                style={{ backgroundColor: 'var(--color-surface-primary)' }}
+              >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
@@ -198,17 +251,40 @@ export default function SyncSection() {
                     </div>
                     <p className="text-xs text-app-muted mt-0.5">
                       Last synced: {fmt(target.lastSyncedAt)}
-                      {target.autoSyncInterval ? ` · Auto: every ${target.autoSyncInterval}m` : ' · Manual'}
+                      {target.autoSyncInterval
+                        ? ` · Auto: every ${target.autoSyncInterval}m`
+                        : ' · Manual'}
                     </p>
                   </div>
                   <div className="flex gap-1 shrink-0">
-                    <Button isIconOnly size="sm" variant="light" isDisabled={isSyncing} onPress={() => handleSync(target.id)} aria-label="Sync now">
+                    <Button
+                      isIconOnly
+                      size="sm"
+                      variant="light"
+                      isDisabled={isSyncing}
+                      onPress={() => handleSync(target.id)}
+                      aria-label="Sync now"
+                    >
                       <ArrowPathIcon width={16} className={isSyncing ? 'animate-spin' : ''} />
                     </Button>
-                    <Button isIconOnly size="sm" variant="light" onPress={() => handleExportRemote(target.id)} aria-label="Export remote binder">
+                    <Button
+                      isIconOnly
+                      size="sm"
+                      variant="light"
+                      onPress={() => handleExportRemote(target.id)}
+                      aria-label="Export remote binder"
+                    >
                       <ArrowDownTrayIcon width={16} />
                     </Button>
-                    <Button isIconOnly size="sm" variant="light" color="danger" isDisabled={isSyncing} onPress={() => handleDelete(target.id)} aria-label="Remove">
+                    <Button
+                      isIconOnly
+                      size="sm"
+                      variant="light"
+                      color="danger"
+                      isDisabled={isSyncing}
+                      onPress={() => handleDelete(target.id)}
+                      aria-label="Remove"
+                    >
                       <TrashIcon width={16} />
                     </Button>
                   </div>

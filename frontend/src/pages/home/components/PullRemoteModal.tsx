@@ -10,10 +10,9 @@ import {
   ModalFooter,
   Card,
   CardBody,
-  Spinner,
 } from '@heroui/react';
-import { EyeIcon, EyeSlashIcon } from '@heroicons/react/24/outline';
 import { listRemoteBinders, pullRemoteBinder, type RemoteBinder } from '../../../api/remote';
+import PasswordInput from '../../../components/PasswordInput';
 import { toastSuccess, toastError, getErrorMessage } from '../../../utils/toast';
 
 interface PullRemoteModalProps {
@@ -26,11 +25,9 @@ export default function PullRemoteModal({ isOpen, onClose }: PullRemoteModalProp
   const [step, setStep] = useState<'connect' | 'select'>('connect');
   const [host, setHost] = useState('');
   const [serverPassword, setServerPassword] = useState('');
-  const [showServerPassword, setShowServerPassword] = useState(false);
   const [binders, setBinders] = useState<RemoteBinder[]>([]);
   const [selectedBinder, setSelectedBinder] = useState<RemoteBinder | null>(null);
   const [binderPassword, setBinderPassword] = useState('');
-  const [showBinderPassword, setShowBinderPassword] = useState(false);
   const [connecting, setConnecting] = useState(false);
   const [pulling, setPulling] = useState(false);
   const [error, setError] = useState('');
@@ -86,11 +83,9 @@ export default function PullRemoteModal({ isOpen, onClose }: PullRemoteModalProp
     setStep('connect');
     setHost('');
     setServerPassword('');
-    setShowServerPassword(false);
     setBinders([]);
     setSelectedBinder(null);
     setBinderPassword('');
-    setShowBinderPassword(false);
     setError('');
     setConnecting(false);
     setPulling(false);
@@ -100,39 +95,30 @@ export default function PullRemoteModal({ isOpen, onClose }: PullRemoteModalProp
   return (
     <Modal isOpen={isOpen} onClose={handleClose} placement="center" size="lg" backdrop="blur">
       <ModalContent>
-        <ModalHeader className="justify-center text-lg">
-          Pull From Remote Server
-        </ModalHeader>
+        <ModalHeader className="justify-center text-lg">Pull From Remote Server</ModalHeader>
         <ModalBody className="flex flex-col gap-4">
           {step === 'connect' ? (
             <>
               <Input
                 label="Server URL"
                 value={host}
-                onValueChange={(v) => { setHost(v); setError(''); }}
+                onValueChange={(v) => {
+                  setHost(v);
+                  setError('');
+                }}
                 placeholder="http://192.168.1.100:3000"
                 description="Host and port of the remote Midas server"
                 isInvalid={!!error}
                 errorMessage={error || undefined}
               />
-              <Input
+              <PasswordInput
                 label="Server Password"
-                type={showServerPassword ? 'text' : 'password'}
                 value={serverPassword}
-                onValueChange={(v) => { setServerPassword(v); setError(''); }}
+                onValueChange={(v) => {
+                  setServerPassword(v);
+                  setError('');
+                }}
                 isRequired
-                endContent={
-                  <Button
-                    isIconOnly
-                    variant="light"
-                    size="sm"
-                    onPress={() => setShowServerPassword(!showServerPassword)}
-                    aria-label={showServerPassword ? 'Hide password' : 'Show password'}
-                    className="data-[hover=true]:bg-transparent min-w-0 h-auto p-0"
-                  >
-                    {showServerPassword ? <EyeSlashIcon width={18} /> : <EyeIcon width={18} />}
-                  </Button>
-                }
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') handleConnect();
                 }}
@@ -148,18 +134,17 @@ export default function PullRemoteModal({ isOpen, onClose }: PullRemoteModalProp
                     <Card
                       key={b.id}
                       isPressable
-                      onPress={() => { setSelectedBinder(b); setError(''); }}
+                      onPress={() => {
+                        setSelectedBinder(b);
+                        setError('');
+                      }}
                       className={`w-full transition-all ${
-                        selectedBinder?.id === b.id
-                          ? 'ring-2 ring-primary bg-primary/5'
-                          : ''
+                        selectedBinder?.id === b.id ? 'ring-2 ring-primary bg-primary/5' : ''
                       }`}
                     >
                       <CardBody className="p-3">
                         <div className="font-medium">{b.name}</div>
-                        {b.description && (
-                          <p className="text-sm text-app-muted">{b.description}</p>
-                        )}
+                        {b.description && <p className="text-sm text-app-muted">{b.description}</p>}
                         <p className="text-xs text-app-muted mt-0.5">{b.currency}</p>
                       </CardBody>
                     </Card>
@@ -167,26 +152,16 @@ export default function PullRemoteModal({ isOpen, onClose }: PullRemoteModalProp
                 </div>
               )}
               {selectedBinder && (
-                <Input
+                <PasswordInput
                   label={`Password for "${selectedBinder.name}"`}
-                  type={showBinderPassword ? 'text' : 'password'}
                   value={binderPassword}
-                  onValueChange={(v) => { setBinderPassword(v); setError(''); }}
+                  onValueChange={(v) => {
+                    setBinderPassword(v);
+                    setError('');
+                  }}
                   isRequired
                   isInvalid={!!error}
                   errorMessage={error}
-                  endContent={
-                    <Button
-                      isIconOnly
-                      variant="light"
-                      size="sm"
-                      onPress={() => setShowBinderPassword(!showBinderPassword)}
-                      aria-label={showBinderPassword ? 'Hide password' : 'Show password'}
-                      className="data-[hover=true]:bg-transparent min-w-0 h-auto p-0"
-                    >
-                      {showBinderPassword ? <EyeSlashIcon width={18} /> : <EyeIcon width={18} />}
-                    </Button>
-                  }
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') handlePull();
                   }}
@@ -198,7 +173,14 @@ export default function PullRemoteModal({ isOpen, onClose }: PullRemoteModalProp
         <ModalFooter>
           <Button
             variant="flat"
-            onPress={step === 'connect' ? handleClose : () => { setStep('connect'); setError(''); }}
+            onPress={
+              step === 'connect'
+                ? handleClose
+                : () => {
+                    setStep('connect');
+                    setError('');
+                  }
+            }
           >
             {step === 'connect' ? 'Cancel' : 'Back'}
           </Button>

@@ -266,7 +266,7 @@ export default function BinderLayout() {
       {/* Main content */}
       <main className="flex-1 flex flex-col min-w-0 overflow-y-auto">
         <div className="flex-1 p-4 sm:p-6 lg:p-8">
-          <Outlet context={{ currency: binder.currency }} />
+          <Outlet context={{ currency: binder.currency, binder }} />
         </div>
       </main>
 
@@ -296,81 +296,86 @@ export default function BinderLayout() {
           drawerOpen ? 'translate-y-0' : 'translate-y-full pointer-events-none'
         }`}
       >
-          <div className="flex justify-center pt-2 pb-1 animate-fade-in">
-            <div className="w-10 h-1 bg-app-muted/40 rounded-full" />
-          </div>
-
-          <div className="grid grid-cols-3 gap-2 p-4 pt-2 animate-fade-in-up">
-            {navItems.map((item) => {
-              const to = `${basePath}/${item.path}`;
-              const isActive = location.pathname === to;
-              const Icon = item.icon;
-              return (
-                <NavLink
-                  key={item.path}
-                  to={to}
-                  onClick={() => setDrawerOpen(false)}
-                  className={`flex flex-col items-center gap-1 py-3 px-2 text-xs font-medium rounded-xl transition-colors ${
-                    isActive
-                      ? 'bg-primary/10 text-primary'
-                      : 'text-app-muted hover:text-app-text hover:bg-app-surface'
-                  }`}
-                >
-                  <Icon width={22} />
-                  <span className="text-center leading-tight">{item.label}</span>
-                </NavLink>
-              );
-            })}
-
-            <NavLink
-              to={`${basePath}/settings`}
-              onClick={() => setDrawerOpen(false)}
-              aria-label="Settings"
-              className={`flex flex-col items-center gap-1 py-3 px-2 text-xs font-medium rounded-xl transition-colors ${
-                location.pathname === `${basePath}/settings`
-                  ? 'bg-primary/10 text-primary'
-                  : 'text-app-muted hover:text-app-text hover:bg-app-surface'
-              }`}
-            >
-              <Cog6ToothIcon width={22} />
-              <span>Settings</span>
-            </NavLink>
-            <button
-              onClick={() => setShowMoney(!showMoney)}
-              aria-label={showMoney ? 'Hide balances' : 'Show balances'}
-              className="flex flex-col items-center gap-1 py-3 px-2 text-xs font-medium rounded-xl transition-colors text-app-muted hover:text-app-text hover:bg-app-surface"
-            >
-              {showMoney ? <EyeIcon width={22} /> : <EyeSlashIcon width={22} />}
-              <span>{showMoney ? 'Hide Balances' : 'Show Balances'}</span>
-            </button>
-            <button
-              onClick={() => {
-                setDrawerOpen(false);
-                setEditName(binder.name);
-                setEditCurrency(binder.currency);
-                setEditOpen(true);
-              }}
-              aria-label="Edit binder"
-              className="flex flex-col items-center gap-1 py-3 px-2 text-xs font-medium rounded-xl transition-colors text-app-muted hover:text-app-text hover:bg-app-surface"
-            >
-              <PencilIcon width={22} />
-              <span>Edit Binder</span>
-            </button>
-            <button
-              onClick={() => {
-                setDrawerOpen(false);
-                navigate('/');
-              }}
-              aria-label="Back to binders"
-              className="flex flex-col items-center gap-1 py-3 px-2 text-xs font-medium rounded-xl transition-colors text-app-muted hover:text-app-text hover:bg-app-surface"
-            >
-              <ArrowLeftOnRectangleIcon width={22} />
-              <span>Back to Binders</span>
-            </button>
-          </div>
+        <div className="flex justify-center pt-2 pb-1 animate-fade-in">
+          <div className="w-10 h-1 bg-app-muted/40 rounded-full" />
         </div>
 
-      <Modal isOpen={editOpen} onClose={() => setEditOpen(false)} placement="center" backdrop="blur">
+        <div className="grid grid-cols-3 gap-2 p-4 pt-2 animate-fade-in-up">
+          {navItems.map((item) => {
+            const to = `${basePath}/${item.path}`;
+            const isActive = location.pathname === to;
+            const Icon = item.icon;
+            return (
+              <NavLink
+                key={item.path}
+                to={to}
+                onClick={() => setDrawerOpen(false)}
+                className={`flex flex-col items-center gap-1 py-3 px-2 text-xs font-medium rounded-xl transition-colors ${
+                  isActive
+                    ? 'bg-primary/10 text-primary'
+                    : 'text-app-muted hover:text-app-text hover:bg-app-surface'
+                }`}
+              >
+                <Icon width={22} />
+                <span className="text-center leading-tight">{item.label}</span>
+              </NavLink>
+            );
+          })}
+
+          <NavLink
+            to={`${basePath}/settings`}
+            onClick={() => setDrawerOpen(false)}
+            aria-label="Settings"
+            className={`flex flex-col items-center gap-1 py-3 px-2 text-xs font-medium rounded-xl transition-colors ${
+              location.pathname === `${basePath}/settings`
+                ? 'bg-primary/10 text-primary'
+                : 'text-app-muted hover:text-app-text hover:bg-app-surface'
+            }`}
+          >
+            <Cog6ToothIcon width={22} />
+            <span>Settings</span>
+          </NavLink>
+          <button
+            onClick={() => setShowMoney(!showMoney)}
+            aria-label={showMoney ? 'Hide balances' : 'Show balances'}
+            className="flex flex-col items-center gap-1 py-3 px-2 text-xs font-medium rounded-xl transition-colors text-app-muted hover:text-app-text hover:bg-app-surface"
+          >
+            {showMoney ? <EyeIcon width={22} /> : <EyeSlashIcon width={22} />}
+            <span>{showMoney ? 'Hide Balances' : 'Show Balances'}</span>
+          </button>
+          <button
+            onClick={() => {
+              setDrawerOpen(false);
+              setEditName(binder.name);
+              setEditCurrency(binder.currency);
+              setEditOpen(true);
+            }}
+            aria-label="Edit binder"
+            className="flex flex-col items-center gap-1 py-3 px-2 text-xs font-medium rounded-xl transition-colors text-app-muted hover:text-app-text hover:bg-app-surface"
+          >
+            <PencilIcon width={22} />
+            <span>Edit Binder</span>
+          </button>
+          <button
+            onClick={() => {
+              setDrawerOpen(false);
+              navigate('/');
+            }}
+            aria-label="Back to binders"
+            className="flex flex-col items-center gap-1 py-3 px-2 text-xs font-medium rounded-xl transition-colors text-app-muted hover:text-app-text hover:bg-app-surface"
+          >
+            <ArrowLeftOnRectangleIcon width={22} />
+            <span>Back to Binders</span>
+          </button>
+        </div>
+      </div>
+
+      <Modal
+        isOpen={editOpen}
+        onClose={() => setEditOpen(false)}
+        placement="center"
+        backdrop="blur"
+      >
         <ModalContent>
           <ModalHeader>Edit Binder</ModalHeader>
           <ModalBody className="flex flex-col gap-4">

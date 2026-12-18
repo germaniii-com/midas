@@ -1,5 +1,15 @@
 import { FastifyInstance } from 'fastify';
-import { createBinder, getBinder, listBinders, loginBinder, updateBinder } from '@midas/core';
+import {
+  changeBinderPassword,
+  createBinder,
+  deleteBinder,
+  getBinder,
+  listBinders,
+  listSyncTargets,
+  loginBinder,
+  updateBinder,
+} from '@midas/core';
+import { SyncScheduler } from '../services/sync-scheduler';
 
 interface CreateBinderBody {
   name: string;
@@ -10,7 +20,19 @@ interface CreateBinderBody {
 
 interface LoginBody {
   name: string;
-  password: string;
+  password?: string;
+  serverPassword?: string;
+}
+
+interface ChangePasswordBody {
+  password?: string;
+  serverPassword?: string;
+  newPassword: string;
+}
+
+interface DeleteBinderBody {
+  password?: string;
+  serverPassword?: string;
 }
 
 export async function binderRoutes(app: FastifyInstance) {
@@ -60,15 +82,71 @@ export async function binderRoutes(app: FastifyInstance) {
   );
 
   app.post<{ Body: LoginBody }>('/binders/login', async (req, reply) => {
-    const { name, password } = req.body;
+    const { name, password, serverPassword } = req.body;
     try {
-      const session = await loginBinder(name, password);
+      const session = await loginBinder(name, { password, serverPassword });
       return reply.send(session);
     } catch (err) {
-      if (err instanceof Error && err.message.includes('Invalid')) {
+      if (!(err instanceof Error)) throw err;
+      if (err.message.includes('Invalid')) {
         return reply.status(401).send({ error: err.message });
+      }
+      if (err.message.includes('required') || err.message.includes('not configured')) {
+        return reply.status(400).send({ error: err.message });
       }
       throw err;
     }
   });
+
+  app.put<{ Params: { id: string }; Body: ChangePasswordBody }>(
+    '/binders/:id/password',
+    async (req, reply) => {
+      const { id } = req.params;
+      const { password, serverPassword, newPassword } = req.body;
+      try {
+        await changeBinderPassword(id, {
+          password,
+          serverPassword,
+          newPassword,
+        });
+        return reply.send({ success: true });
+      } catch (err) {
+        if (!(err instanceof Error)) throw err;
+        if (err.message.includes('not found')) {
+          return reply.status(404).send({ error: err.message });
+        }
+        if (err.message.includes('Invalid')) {
+          return reply.status(401).send({ error: err.message });
+        }
+        return reply.status(400).send({ error: err.message });
+      }
+    },
+  );
+
+  app.delete<{ Params: { id: string }; Body: DeleteBinderBody }>(
+    '/binders/:id',
+    async (req, reply) => {
+      const { id } = req.params;
+      const { password, serverPassword } = req.body ?? {};
+      try {
+        // Fetch targets before deleting — their rows cascade-delete with the binder.
+        const targets = await listSyncTargets(id);
+        await deleteBinder(id, { password, serverPassword });
+        const scheduler = SyncScheduler.getInstance();
+        for (const target of targets) {
+          scheduler.remove(target.id);
+        }
+        return reply.send({ success: true });
+      } catch (err) {
+        if (!(err instanceof Error)) throw err;
+        if (err.message.includes('not found')) {
+          return reply.status(404).send({ error: err.message });
+        }
+        if (err.message.includes('Invalid')) {
+          return reply.status(401).send({ error: err.message });
+        }
+        return reply.status(400).send({ error: err.message });
+      }
+    },
+  );
 }

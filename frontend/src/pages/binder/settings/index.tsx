@@ -1,22 +1,26 @@
 import { useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useNavigate, useOutletContext, useParams } from 'react-router-dom';
 import { Select, SelectItem, Button } from '@heroui/react';
-import { ArrowDownTrayIcon, ArrowUpTrayIcon } from '@heroicons/react/24/outline';
+import { ArrowDownTrayIcon, KeyIcon, TrashIcon } from '@heroicons/react/24/outline';
 import { useTheme } from '../../../hooks/useTheme';
 import { usePreferences } from '../../../hooks/usePreferences';
-import { exportBinder } from '../../../api/binders';
+import { exportBinder, type Binder } from '../../../api/binders';
 import {
   NUMBER_LOCALE_OPTIONS,
   DATE_FORMAT_OPTIONS,
   FIRST_DAY_OPTIONS,
 } from '../../../constants/preferences';
 import ThemeSelectorButton from '../../../components/ThemeSelectorButton';
+import ChangePasswordModal from '../../../components/ChangePasswordModal';
+import DeleteBinderModal from '../../../components/DeleteBinderModal';
 import { toastSuccess, toastError, getErrorMessage } from '../../../utils/toast';
 import BinderImportModal from '../../home/components/BinderImportModal';
 import SyncSection from './SyncSection';
 
 export default function SettingsPage() {
   const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const { binder } = useOutletContext<{ currency: string; binder: Binder }>();
   const { theme, setTheme } = useTheme();
   const {
     numberLocale,
@@ -28,6 +32,8 @@ export default function SettingsPage() {
   } = usePreferences();
   const [exporting, setExporting] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [changePasswordOpen, setChangePasswordOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
 
   async function handleExport() {
     if (!id) return;
@@ -66,6 +72,20 @@ export default function SettingsPage() {
             isLoading={exporting}
           >
             Export Binder
+          </Button>
+        </section>
+
+        {/* Change password */}
+        <section
+          className="rounded-xl p-4 transition-all duration-200 hover:shadow-sm"
+          style={{ backgroundColor: 'var(--color-surface-secondary)' }}
+        >
+          <h2 className="text-lg font-semibold mb-1">Change Password</h2>
+          <p className="text-sm text-app-muted mb-3">
+            Update the password used to unlock this binder
+          </p>
+          <Button startContent={<KeyIcon width={18} />} onPress={() => setChangePasswordOpen(true)}>
+            Change Password
           </Button>
         </section>
 
@@ -152,9 +172,38 @@ export default function SettingsPage() {
 
         {/* Sync */}
         <SyncSection />
+
+        {/* Danger zone */}
+        <section
+          className="rounded-xl p-4 transition-all duration-200 hover:shadow-sm border border-danger/30"
+          style={{ backgroundColor: 'var(--color-surface-secondary)' }}
+        >
+          <h2 className="text-lg font-semibold mb-1 text-danger">Delete Binder</h2>
+          <p className="text-sm text-app-muted mb-3">
+            Permanently delete this binder and all of its accounts, transactions, attachments, and
+            settings. This cannot be undone.
+          </p>
+          <Button
+            color="danger"
+            variant="flat"
+            startContent={<TrashIcon width={18} />}
+            onPress={() => setDeleteOpen(true)}
+          >
+            Delete Binder
+          </Button>
+        </section>
       </div>
 
       <BinderImportModal isOpen={importOpen} onClose={() => setImportOpen(false)} />
+      <ChangePasswordModal
+        binder={changePasswordOpen ? binder : null}
+        onClose={() => setChangePasswordOpen(false)}
+      />
+      <DeleteBinderModal
+        binder={deleteOpen ? binder : null}
+        onClose={() => setDeleteOpen(false)}
+        onDeleted={() => navigate('/')}
+      />
     </div>
   );
 }

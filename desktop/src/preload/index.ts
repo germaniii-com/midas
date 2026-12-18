@@ -6,8 +6,12 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getBinderById: (id: string) => ipcRenderer.invoke('binders:get', id),
   createBinder: (data: unknown) => ipcRenderer.invoke('binders:create', data),
   updateBinder: (id: string, data: unknown) => ipcRenderer.invoke('binders:update', id, data),
-  loginToBinder: (name: string, password: string) =>
-    ipcRenderer.invoke('binders:login', name, password),
+  loginToBinder: (name: string, credential: unknown) =>
+    ipcRenderer.invoke('binders:login', name, credential),
+  changeBinderPassword: (id: string, data: unknown) =>
+    ipcRenderer.invoke('binders:change-password', id, data),
+  deleteBinder: (id: string, credential: unknown) =>
+    ipcRenderer.invoke('binders:delete', id, credential),
   exportBinder: (id: string) => ipcRenderer.invoke('binders:export', id),
   importBinder: (file: ArrayBuffer, fields: Record<string, string>) =>
     ipcRenderer.invoke('binders:import', file, fields),
