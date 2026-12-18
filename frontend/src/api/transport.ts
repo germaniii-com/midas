@@ -1,4 +1,4 @@
-import { getApiUrl, getServerPassword } from './serverConfig';
+import { getApiUrl, getServerRequestHeaders } from './serverConfig';
 
 export class NetworkError extends Error {
   constructor() {
@@ -36,9 +36,7 @@ export async function callApi<T>(
     }
   }
 
-  const pw = getServerPassword();
-  const headers = new Headers(httpOptions?.headers);
-  if (pw) headers.set('x-sync-password', pw);
+  const headers = getServerRequestHeaders(httpOptions?.headers);
 
   try {
     const res = await fetch(`${getApiUrl()}${httpPath}`, { ...httpOptions, headers });
@@ -48,7 +46,10 @@ export async function callApi<T>(
     }
     return (await res.json()) as T;
   } catch (err) {
-    if (err instanceof TypeError) throw new NetworkError();
+    // TypeError: network/CORS failure. SyntaxError: invalid request URL or an
+    // unparsable response — Safari reports these as "The string did not match
+    // the expected pattern." Map both to a readable connection error.
+    if (err instanceof TypeError || err instanceof SyntaxError) throw new NetworkError();
     throw err;
   }
 }
@@ -81,24 +82,23 @@ export async function callApiArrayBuffer(
     }
   }
 
-  const pw = getServerPassword();
-  const headers = new Headers(httpOptions?.headers);
-  if (pw) headers.set('x-sync-password', pw);
+  const headers = getServerRequestHeaders();
 
   try {
     const res = await fetch(`${getApiUrl()}${httpPath}`, { ...httpOptions, headers });
     if (!res.ok) throw new Error('Download failed');
     return await res.arrayBuffer();
   } catch (err) {
-    if (err instanceof TypeError) throw new NetworkError();
+    // TypeError: network/CORS failure. SyntaxError: invalid request URL or an
+    // unparsable response — Safari reports these as "The string did not match
+    // the expected pattern." Map both to a readable connection error.
+    if (err instanceof TypeError || err instanceof SyntaxError) throw new NetworkError();
     throw err;
   }
 }
 
 async function postForm<T>(httpPath: string, formData: FormData): Promise<T> {
-  const pw = getServerPassword();
-  const headers: Record<string, string> = {};
-  if (pw) headers['x-sync-password'] = pw;
+  const headers = getServerRequestHeaders();
 
   try {
     const res = await fetch(`${getApiUrl()}${httpPath}`, {
@@ -112,7 +112,10 @@ async function postForm<T>(httpPath: string, formData: FormData): Promise<T> {
     }
     return (await res.json()) as T;
   } catch (err) {
-    if (err instanceof TypeError) throw new NetworkError();
+    // TypeError: network/CORS failure. SyntaxError: invalid request URL or an
+    // unparsable response — Safari reports these as "The string did not match
+    // the expected pattern." Map both to a readable connection error.
+    if (err instanceof TypeError || err instanceof SyntaxError) throw new NetworkError();
     throw err;
   }
 }

@@ -3,6 +3,7 @@ import {
   getApiUrl,
   setServerUrl,
   setServerPassword,
+  setServerHeaders,
   clearServer,
   getRecentServers,
   addRecentServer,
@@ -13,7 +14,11 @@ interface ServerContextType {
   apiUrl: string;
   isConnected: boolean;
   recentServers: RecentServer[];
-  connect: (url: string, password?: string) => Promise<void>;
+  connect: (
+    url: string,
+    password?: string,
+    headers?: Record<string, string>,
+  ) => Promise<void>;
   disconnect: () => void;
 }
 
@@ -35,52 +40,65 @@ export function ServerProvider({ children }: { children: ReactNode }) {
   const [recentServers, setRecentServers] = useState<RecentServer[]>(getRecentServers);
   const [apiUrl, setApiUrl] = useState(getApiUrl);
 
-  const connect = useCallback(async (url: string, password?: string) => {
-    const rawUrl = url.replace(/\/+$/, '');
-    const apiBase = rawUrl.replace(/\/api$/, '');
+  const connect = useCallback(
+    async (url: string, password?: string, headers?: Record<string, string>) => {
+      const rawUrl = url.replace(/\/+$/, '');
+      const apiBase = rawUrl.replace(/\/api$/, '');
 
-    const headers = new Headers();
-    if (password) {
-      headers.set('x-sync-password', password);
-    }
-
-    let res: Response;
-    try {
-      res = await fetch(`${apiBase}/api/health`, {
-        signal: AbortSignal.timeout(10000),
-        redirect: 'error',
-        headers,
-      });
-    } catch (err) {
-      if (err instanceof DOMException && err.name === 'TimeoutError') {
-        throw new Error('Connection timed out. Check the URL and ensure the server is running.');
+      const requestHeaders = new Headers();
+      for (const [name, value] of Object.entries(headers || {})) {
+        try {
+          requestHeaders.set(name, value);
+        } catch {
+          // Ignore malformed entries; the connect form validates before calling.
+        }
       }
-      if (err instanceof TypeError) {
-        throw new Error('Cannot connect to server. The server may require authentication (e.g., Cloudflare Access) or the URL is incorrect.');
+      if (password) {
+        requestHeaders.set('x-sync-password', password);
       }
-      throw new Error('Failed to connect to server.');
-    }
 
-    if (res.status === 401) {
-      throw new Error('Invalid server password.');
-    }
+      let res: Response;
+      try {
+        res = await fetch(`${apiBase}/api/health`, {
+          signal: AbortSignal.timeout(10000),
+          redirect: 'error',
+          headers: requestHeaders,
+        });
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'TimeoutError') {
+          throw new Error('Connection timed out. Check the URL and ensure the server is running.');
+        }
+        if (err instanceof TypeError) {
+          throw new Error(
+            'Cannot connect to server. Check the URL, server credentials, and that the server/proxy allows CORS requests (including OPTIONS preflight).',
+          );
+        }
+        throw new Error('Failed to connect to server.');
+      }
 
-    if (!res.ok) {
-      throw new Error('Server returned an error. Check the URL and ensure it is running.');
-    }
+      if (res.status === 401) {
+        throw new Error('Authentication failed. Check the server password and any auth header.');
+      }
 
-    setServerUrl(rawUrl);
-    if (password) {
-      setServerPassword(password);
-    } else {
-      setServerPassword('');
-    }
-    addRecentServer(rawUrl);
+      if (!res.ok) {
+        throw new Error('Server returned an error. Check the URL and ensure it is running.');
+      }
 
-    setApiUrl(rawUrl);
-    setRecentServers(getRecentServers());
-    setConnected(true);
-  }, []);
+      setServerUrl(rawUrl);
+      if (password) {
+        setServerPassword(password);
+      } else {
+        setServerPassword('');
+      }
+      setServerHeaders(headers || {});
+      addRecentServer(rawUrl);
+
+      setApiUrl(rawUrl);
+      setRecentServers(getRecentServers());
+      setConnected(true);
+    },
+    [],
+  );
 
   const disconnect = useCallback(() => {
     clearServer();

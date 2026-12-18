@@ -1,5 +1,5 @@
 import { callApi, callApiVoid, uploadFile, isElectron, arrayBufferToBase64 } from './transport';
-import { getApiUrl, getServerPassword } from './serverConfig';
+import { getApiUrl, getServerRequestHeaders } from './serverConfig';
 
 export interface TransactionAttachment {
   id: string;
@@ -46,6 +46,17 @@ async function getAttachmentFileData(attachmentId: string): Promise<AttachmentFi
   return callApi('getAttachmentFile', '', undefined, attachmentId);
 }
 
+/**
+ * Fetches an attachment URL with the server's request headers (sync password
+ * plus any custom headers) and returns a blob object URL. Plain URLs cannot
+ * carry headers, so requests through a proxy that requires auth would fail.
+ */
+async function fetchAttachmentObjectUrl(url: string): Promise<string> {
+  const res = await fetch(url, { headers: getServerRequestHeaders() });
+  if (!res.ok) throw new Error('Failed to load attachment');
+  return URL.createObjectURL(await res.blob());
+}
+
 export async function getAttachmentPreviewUrl(
   binderId: string,
   transactionId: string,
@@ -56,9 +67,9 @@ export async function getAttachmentPreviewUrl(
     if (!file) throw new Error('Attachment not found');
     return arrayBufferToBase64(file.buffer, file.mimeType);
   }
-  const pw = getServerPassword();
-  const auth = pw ? `&auth=${encodeURIComponent(pw)}` : '';
-  return `${getApiUrl()}/api/binders/${binderId}/transactions/${transactionId}/attachments/${attachmentId}?preview=true${auth}`;
+  return fetchAttachmentObjectUrl(
+    `${getApiUrl()}/api/binders/${binderId}/transactions/${transactionId}/attachments/${attachmentId}?preview=true`,
+  );
 }
 
 export async function getAttachmentThumbnailUrl(
@@ -71,9 +82,9 @@ export async function getAttachmentThumbnailUrl(
     if (!file) throw new Error('Attachment not found');
     return arrayBufferToBase64(file.buffer, file.mimeType);
   }
-  const pw = getServerPassword();
-  const auth = pw ? `?auth=${encodeURIComponent(pw)}` : '';
-  return `${getApiUrl()}/api/binders/${binderId}/transactions/${transactionId}/attachments/${attachmentId}/thumbnail${auth}`;
+  return fetchAttachmentObjectUrl(
+    `${getApiUrl()}/api/binders/${binderId}/transactions/${transactionId}/attachments/${attachmentId}/thumbnail`,
+  );
 }
 
 export function deleteAttachment(
